@@ -61,25 +61,35 @@ test('检查页「本次重点」只筛显示，不影响统计与 8 项检查',
 
   await expect(page.getByText('8 项规则检查', { exact: true })).toBeVisible();
   await expect(page.getByTestId('scenario-focus-hint')).toContainText('8 项规则检查仍然全部执行');
-  // 检查异步跑在 Worker 里，先等清单与覆盖地图出现再取基准
-  await expect(page.getByTestId('issue-card').first()).toBeVisible();
+
+  // 检查跑在 Worker 里，结论分批回来：先等状态条变成「检查完成」，再让卡片数与
+  // 「共 N 条」对齐。少这一步取到的是只渲染了 3 条的中间态（示例一共 4 条），
+  // 筛完仍是 3 条，前后相等 —— 单跑太快看不出来，全量跑时必现。
+  await expect(page.getByTestId('data-context')).toContainText('检查完成');
   await expect(page.getByTestId('coverage-map')).toBeVisible();
 
   const issueHeader = page.getByText(/共 \d+ 条，可按严重程度与字段筛选/);
-  const headerBefore = await issueHeader.textContent();
+  const headerBefore = (await issueHeader.textContent()) ?? '';
+  const total = Number(headerBefore.match(/共 (\d+) 条/)?.[1]);
+  expect(total).toBeGreaterThanOrEqual(3);
+  await expect(page.getByTestId('issue-card')).toHaveCount(total);
+
   const coverageBefore = await page.getByTestId('coverage-map').textContent();
-  const before = await page.getByTestId('issue-card').count();
-  expect(before).toBeGreaterThanOrEqual(3);
+  const before = total;
+
+  // 「重复」不在问卷场景的重点里，筛掉后必须消失
+  const duplicateCard = page.getByTestId('issue-card').filter({ hasText: '重复' });
+  await expect(duplicateCard.first()).toBeVisible();
 
   await page.getByRole('button', { name: /本次重点/ }).click();
+  // 点完立刻 count() 读到的是筛选前的 DOM，等「重复」卡片真的消失再数。
+  await expect(duplicateCard).toHaveCount(0);
   const after = await page.getByTestId('issue-card').count();
   expect(after).toBeGreaterThan(0);
   expect(after).toBeLessThan(before);
-  // 「重复记录」不在问卷场景的重点（缺失/类型/类别同义）里，筛掉后不应再出现
-  await expect(page.getByTestId('issue-card').filter({ hasText: '重复' })).toHaveCount(0);
 
   // 筛选只影响显示：清单总数、严重度统计与覆盖地图必须与筛选前逐字一致
-  await expect(issueHeader).toHaveText(headerBefore ?? '');
+  await expect(issueHeader).toHaveText(headerBefore);
   await expect(page.getByTestId('coverage-map')).toHaveText(coverageBefore ?? '');
   await expect(page.getByText('8 项规则检查', { exact: true })).toBeVisible();
 });
