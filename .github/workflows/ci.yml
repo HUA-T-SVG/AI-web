@@ -36,6 +36,10 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --disable-pip-version-check pandas
       - run: python -c "import pandas; print('pandas', pandas.__version__)"
+
+      # `public/knowledge/` 不入库（由脚本生成）。retrievalEval 直接读这个索引，
+      # 不先同步就会 ENOENT —— 本地一直有 predev 兜着，CI 里得自己跑。
+      - run: pnpm sync:rules
       - run: pnpm test
         env:
           PYTHON: python3
