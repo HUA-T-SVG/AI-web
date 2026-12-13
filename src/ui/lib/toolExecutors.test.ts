@@ -279,6 +279,22 @@ describe('工具结果的出站边界', () => {
     expect(serialized).toContain('个中文字符');
   });
 
+  it('describe_column 对姓名列不返回取值原文', async () => {
+    const dataset: Dataset = {
+      rowCount: 4,
+      columns: [{ name: '姓名', values: ['张伟', '李娜', '张伟', '王芳'] }],
+    };
+    const leakContext = { dataset, profile: profileDataset(dataset) };
+
+    const result = await executeToolCall('describe_column', { column: '姓名' }, leakContext);
+
+    if (!result.ok) throw new Error(result.error);
+    const serialized = JSON.stringify(result.output);
+    expect(serialized).not.toContain('张伟');
+    expect(serialized).not.toContain('李娜');
+    expect(serialized).toContain('distributionMasked');
+  });
+
   it('run_checks 的结果里不得出现原始单元格值', async () => {
     // mixed 列：数值占多数，混进一个非数值取值
     const dataset: Dataset = {

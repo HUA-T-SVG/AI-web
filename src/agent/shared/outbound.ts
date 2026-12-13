@@ -1,6 +1,6 @@
 import type { ColumnProfile, QualityIssue } from '@/core';
 import type { RuleHit } from '@/knowledge/types';
-import { maskSample } from './summary';
+import { isPersonalIdentifierColumn, maskSample } from './summary';
 
 /**
  * 出站数据的塑形层 —— 所有会离开浏览器的内容都在这里定形。
@@ -41,19 +41,26 @@ export interface ColumnDetailForModel {
    * 抹掉这个功能就不成立（设计文档 §3.3 的摘要示例本就带分布）。
    */
   distribution?: Record<string, number>;
+  /** 个人标识字段：原文被隐藏，只保留取值个数（uniqueCount） */
+  distributionMasked?: boolean;
+  /** 个人标识字段：数值聚合也一并隐藏 */
+  numericMasked?: boolean;
   /** 样例只给形状，不给原文 */
   sampleShapes: string[];
 }
 
 export function columnDetailForModel(column: ColumnProfile): ColumnDetailForModel {
+  const maskedDistribution = isPersonalIdentifierColumn(column.name);
   return {
     name: column.name,
     type: column.type,
     missingCount: column.missingCount,
     missingRate: Number(column.missingRate.toFixed(4)),
     uniqueCount: column.uniqueCount,
-    numeric: column.numeric,
-    distribution: column.valueDistribution,
+    numeric: maskedDistribution ? undefined : column.numeric,
+    distribution: maskedDistribution ? undefined : column.valueDistribution,
+    ...(maskedDistribution ? { distributionMasked: true } : {}),
+    ...(maskedDistribution && column.numeric ? { numericMasked: true } : {}),
     sampleShapes: column.samples.map(maskSample),
   };
 }

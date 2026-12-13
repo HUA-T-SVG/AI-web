@@ -22,8 +22,63 @@ export interface SummaryColumn {
    * 脱敏保护的是下面的 samples，不是这里。
    */
   distribution?: Record<string, number>;
+  /**
+   * 取值原文被隐私策略隐藏。
+   *
+   * 姓名、学号、联系方式这类字段即使被推断成「类别型」，也不能把原文发给模型 ——
+   * 2 个不同取值的「姓名」列，分布里就是两个真名。这类列只发取值个数，
+   * 模型仍然知道它是类别列，但不能据此做同义归并（也不应该做）。
+   */
+  distributionMasked?: boolean;
+  /** 个人标识列：数值聚合也一并隐藏（手机号/学号的极值同样能反推信息） */
+  numericMasked?: boolean;
   /** 低频样例，默认脱敏成字符形状 */
   samples: string[];
+}
+
+/** 列名里出现这些词，按个人标识处理：取值原文一律不发。 */
+const PERSONAL_NAME_HINTS = [
+  '姓名', '名字', '联系人', '被试', '受访者', '患者', '家长', '考生',
+  '身份证', '证件号', '护照', '学号', '工号', '手机', '电话', '联系方式',
+  '邮箱', '住址', '地址', '微信', '账号', '卡号',
+];
+
+/** 归一化后的整列名匹配：这类词单独出现就是标识，出现在复合词里未必（如「课程编号」）。 */
+const PERSONAL_NAME_EXACT = new Set(['id', '编号', '序号']);
+
+/** 英文列名：归一化后整名匹配，或以这些词结尾（student_name / user_phone 都能覆盖）。 */
+const PERSONAL_NAME_EN_EXACT = new Set([
+  'name', 'fullname', 'realname', 'username', 'studentname', 'studentid',
+  'userid', 'participantid', 'respondentid', 'phone', 'mobile', 'email',
+  'address', 'contact', 'idcard',
+]);
+const PERSONAL_NAME_EN_SUFFIX = ['name', 'phone', 'mobile', 'email', 'address', 'idcard'];
+
+/**
+ * 这一列看起来是不是个人标识。
+ *
+ * 只做**列名**判断，不猜内容：内容层面「姓名」与「学历」都是短中文类别，
+ * 靠分布分不开；按列名宁严勿松，误判的代价是模型看不到几个取值原文，
+ * 漏判的代价是真名出现在请求里。
+ */
+export function isPersonalIdentifierColumn(name: string): boolean {
+  const trimmed = name.trim();
+  const compact = trimmed.toLowerCase().replace(/[\s_\-()（）]/g, '');
+  if (PERSONAL_NAME_EXACT.has(compact) || PERSONAL_NAME_EN_EXACT.has(compact)) return true;
+  if (PERSONAL_NAME_HINTS.some((hint) => trimmed.includes(hint))) return true;
+  return PERSONAL_NAME_EN_SUFFIX.some(
+    (suffix) => compact.length > suffix.length && compact.endsWith(suffix),
+  );
+}
+
+/**
+ * 文件名同样可能带个人信息（「张三-问卷.xlsx」）。
+ *
+ * 模型不需要知道真实文件名，只需要知道格式；保留扩展名足够判断解析方式。
+ */
+export function maskFileName(name: string): string {
+  const extension = /\.[A-Za-z0-9]{1,8}$/.exec(name.trim())?.[0] ?? '';
+  return `（文件名已隐藏）${extension}`;
 }
 
 export interface DataSummary {
@@ -89,33 +144,41 @@ export function buildDataSummary(input: {
   const mask = input.maskSamples ?? true;
 
   return {
-    fileName: input.fileName,
+    fileName: maskFileName(input.fileName),
     rowCount: input.profile.rowCount,
     columnCount: input.profile.columnCount,
     duplicateColumnNames: input.profile.duplicateColumnNames,
-    columns: input.profile.columns.map((column) => ({
-      name: column.name,
-      type: column.type,
-      missingRate: Number(column.missingRate.toFixed(4)),
-      uniqueCount: column.uniqueCount,
-      numeric: column.numeric
-        ? {
-            min: column.numeric.min,
-            max: column.numeric.max,
-            mean: Number(column.numeric.mean.toFixed(2)),
-            median: column.numeric.median,
-          }
-        : undefined,
-      distribution: column.valueDistribution
-        ? Object.fromEntries(
-            Object.entries(column.valueDistribution)
-              .sort((a, b) => b[1] - a[1])
-              .slice(0, MAX_DISTRIBUTION_ENTRIES),
-          )
-        : undefined,
-      // 刻意不用 column.samples：那个字段取的是行序前 5 个值（见 core/types.ts
-      // 的注释），既没有诊断价值又可能带出原文。这里自己按频次重新挑。
-      samples: pickSamples(column, input.dataset, mask),
-    })),
+    columns: input.profile.columns.map((column) => {
+      // 类别归并要看见原文，但个人标识列例外：2 个取值的姓名列，分布就是两个真名。
+      const maskedDistribution = isPersonalIdentifierColumn(column.name);
+      return {
+        name: column.name,
+        type: column.type,
+        missingRate: Number(column.missingRate.toFixed(4)),
+        uniqueCount: column.uniqueCount,
+        numeric: column.numeric && !maskedDistribution
+          ? {
+              min: column.numeric.min,
+              max: column.numeric.max,
+              mean: Number(column.numeric.mean.toFixed(2)),
+              median: column.numeric.median,
+            }
+          : undefined,
+        ...(maskedDistribution && column.numeric ? { numericMasked: true } : {}),
+        distribution: maskedDistribution
+          ? undefined
+          : column.valueDistribution
+            ? Object.fromEntries(
+                Object.entries(column.valueDistribution)
+                  .sort((a, b) => b[1] - a[1])
+                  .slice(0, MAX_DISTRIBUTION_ENTRIES),
+              )
+            : undefined,
+        ...(maskedDistribution ? { distributionMasked: true } : {}),
+        // 刻意不用 column.samples：那个字段取的是行序前 5 个值（见 core/types.ts
+        // 的注释），既没有诊断价值又可能带出原文。这里自己按频次重新挑。
+        samples: pickSamples(column, input.dataset, mask),
+      };
+    }),
   };
 }

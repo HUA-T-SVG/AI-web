@@ -107,7 +107,7 @@ function TextPart({ text }: { text: string }) {
       <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{question}</p>
       <details className="mt-1 rounded-lg border border-line px-2 py-1.5">
         <summary className="cursor-pointer text-xs text-ink-muted max-md:min-h-11">
-          本次发给模型的摘要（只有统计量，没有原始记录）
+          本次发给模型的摘要（只有统计量，个人标识字段原文已隐藏）
         </summary>
         <pre className="mt-2 overflow-x-auto whitespace-pre-wrap font-sans text-[11px] leading-relaxed text-ink-muted">
           {block}
@@ -742,7 +742,7 @@ export function AgentPanel() {
                 本次会发送的摘要（只有统计量，不含行级记录）
               </summary>
               <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                包含列名、类型、缺失率、唯一值数与类别列取值（最多 20 项/列）；原始行不出本机。
+                包含列名、类型、缺失率、唯一值数与普通类别列取值（最多 20 项/列）；姓名、学号、联系方式等疑似个人信息字段只发取值个数，原文不出本机。
               </p>
               <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap text-[11px] leading-relaxed text-ink-muted">
                 {summaryPreview}

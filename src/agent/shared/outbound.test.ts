@@ -45,6 +45,21 @@ describe('列画像的出站塑形', () => {
     expect(columnDetailForModel(category).distribution).toEqual({ 硕士: 88, 研究生: 7 });
   });
 
+  it('个人标识列（姓名）的分布原文不外发', () => {
+    const names: ColumnProfile = {
+      ...column,
+      name: '姓名',
+      type: 'category',
+      valueDistribution: { 张伟: 20, 李娜: 20 },
+    };
+
+    const detail = columnDetailForModel(names);
+
+    expect(detail.distribution).toBeUndefined();
+    expect(detail.distributionMasked).toBe(true);
+    expect(JSON.stringify(detail)).not.toContain('张伟');
+  });
+
   it('数值列的聚合量原样带出', () => {
     const numeric: ColumnProfile = {
       ...column,
