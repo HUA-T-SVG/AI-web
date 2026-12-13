@@ -10,6 +10,7 @@ import { embedder } from '@/embedding/instance';
 import { MODEL_ID } from '@/embedding/loadModel';
 import type { EvidenceLedger } from './conclusionEvidence';
 import { isEditableAction, validateReviewAction } from './actionParams';
+import { validateEvidenceAction } from './actionEvidence';
 import { confirmedValueMeaning, ruleRelationship, summarizeBatchPolicy, type BatchPolicy } from './batchPolicy';
 import { missingCodePolicyError, validateBatchAction } from './batchAction';
 import type { z } from 'zod';
@@ -299,6 +300,10 @@ export async function executeToolCall(
             action: 'review_range_violations', columns: issue.columns, params: {}, rationale: '本批已确认该缺失占位码，先试算再由用户确认。',
           } } satisfies Issue };
         }
+        // 证据对得上 ≠ 证据能支持这个动作：缺失值证据不能背书「按成绩去重」。
+        // 不匹配时降为待核对而不是报错 —— 证据可能仍值得看，只是不能据此改数据。
+        const supported = validateEvidenceAction(issue, evidence?.check, context.dataset);
+        if (!supported.ok) return { ok: true, output: needsReview(issue, supported.reason) };
       }
       return { ok: true, output: issue };
     }
