@@ -156,8 +156,25 @@ describe('清洗执行：其它动作', () => {
       action({ action: 'remove_duplicates', params: {} }),
     ]);
 
-    expect(cleaned.rowCount).toBe(2);
-    expect(cleaned.columns[0]?.values).toEqual([null, 'null']);
+    // 空行不参与去重（全空行一律保留）；文本 "null" 重复一次，删掉后出现的那条
+    expect(cleaned.rowCount).toBe(3);
+    expect(cleaned.columns[0]?.values).toEqual([null, 'null', null]);
+  });
+
+  it('全空行不参与去重：与检查页同一口径，空行全部保留', () => {
+    const blanks: Dataset = {
+      rowCount: 4,
+      columns: [
+        { name: '编号', values: ['a', 'a', null, null] },
+        { name: '成绩', values: ['1', '1', null, null] },
+      ],
+    };
+    const { dataset: cleaned } = applyCleaningActions(blanks, [
+      action({ action: 'remove_duplicates', params: { columns: [] } }),
+    ]);
+
+    // 一条 a + 两条空行；第二条 a 被删
+    expect(cleaned.rowCount).toBe(3);
   });
 
   it('判重键不会因为字段里含分隔符而串位', () => {

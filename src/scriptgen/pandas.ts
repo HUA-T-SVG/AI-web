@@ -161,6 +161,8 @@ function renderAction(
       const columns = stringListParam(params, 'columns');
       // 不用 drop_duplicates 的默认相等：必须保留类型，且缺失只有一种表示。
       // 保留首次出现的一行（duplicated 默认 keep='first'），与执行器一致。
+      // 全空行不参与去重：执行器与检查页都跳过它们，脚本也得跳过，否则
+      // 「检查不报、界面不删、脚本却删了一行」又是一处对不上。
       return [
         columns.length > 0
           ? `_dedupe_columns = ${pyList(columns)}`
@@ -168,7 +170,10 @@ function renderAction(
         '_dedupe_keys = df[_dedupe_columns].apply(',
         '    lambda row: tuple(_dedupe_key(value) for value in row), axis=1',
         ')',
-        'df = df[~_dedupe_keys.duplicated()]',
+        '_blank_rows = df[_dedupe_columns].apply(',
+        '    lambda row: all(_is_missing_cell(value) for value in row), axis=1',
+        ')',
+        'df = df[~(~_blank_rows & _dedupe_keys.duplicated())]',
       ].join('\n');
     }
 
@@ -411,7 +416,9 @@ export function buildPandasScript(input: ScriptInput): string {
   }
 
   // 只有真的用到时才输出缺失判据 —— 否则每份脚本都带一段用不上的函数
-  const needsHelper = steps.some((step) => step.action.action === 'fill_missing');
+  const needsHelper = steps.some(
+  (step) => step.action.action === 'fill_missing' || step.action.action === 'remove_duplicates',
+);
 
   // `float_format="%.15g"`：pandas 会把整数列读成 float64、写出成 "23.0"，
   // 而界面里是 "23"。不修的话数据值一样、文本不一样，而用户是拿 CSV 去复用的。

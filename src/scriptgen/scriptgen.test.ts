@@ -403,7 +403,7 @@ describe('脚本与执行器逐条对齐', () => {
     expect(script).not.toMatch(/\btrue\b/);
   });
 
-  it('没有填空动作时不输出缺失判据，脚本里不留用不上的函数', () => {
+  it('没有填空或去重动作时不输出缺失判据，脚本里不留用不上的函数', () => {
     const script = buildPandasScript({ dataset, sourceFileName: 'x.csv', actions: [merge] });
     expect(script).not.toContain('_is_missing_cell');
   });
@@ -423,7 +423,10 @@ describe('脚本与执行器逐条对齐', () => {
     });
     expect(withSubset).toContain("_dedupe_columns = ['学历']");
     expect(withSubset).toContain('_dedupe_key');
-    expect(withSubset).toContain('df = df[~_dedupe_keys.duplicated()]');
+    // 全空行不参与去重：脚本与执行器、检查页同一口径
+    expect(withSubset).toContain('_blank_rows');
+    expect(withSubset).toContain('_is_missing_cell');
+    expect(withSubset).toContain('df = df[~(~_blank_rows & _dedupe_keys.duplicated())]');
     // 不能退回 drop_duplicates：那会把数字 1 与文本 "1" 按 pandas 的相等规则混在一起
     expect(withSubset).not.toContain('drop_duplicates');
 
@@ -433,7 +436,7 @@ describe('脚本与执行器逐条对齐', () => {
       actions: [{ action: 'remove_duplicates', params: {}, rationale: '整行去重', columns: [] }],
     });
     expect(withoutSubset).toContain('_dedupe_columns = list(df.columns)');
-    expect(withoutSubset).toContain('df = df[~_dedupe_keys.duplicated()]');
+    expect(withoutSubset).toContain('df = df[~(~_blank_rows & _dedupe_keys.duplicated())]');
   });
 });
 
