@@ -116,6 +116,13 @@ function missingColumn(dataset: Dataset, name: string): boolean {
   return !dataset.columns.some((column) => column.name === name);
 }
 
+/** 同一组列名才算同一件事；顺序不影响判重语义。 */
+function sameColumnSet(left: readonly string[], right: readonly string[]): boolean {
+  if (left.length !== right.length) return false;
+  const rightSet = new Set(right);
+  return left.every((name) => rightSet.has(name));
+}
+
 function withParams(suggestion: CleaningAction, params: Record<string, unknown>, columns: string[]): CleaningAction {
   return { ...suggestion, params, columns };
 }
@@ -184,6 +191,21 @@ export function parseDraft(
       const columns = splitNames(draft.columns);
       const unknown = columns.filter((name) => missingColumn(dataset, name));
       if (unknown.length > 0) return { ok: false, error: `数据里没有这些列：${unknown.join('、')}` };
+
+      // 判重范围是结论的一部分，不是可调参数：整行重复的证据被改成单列去重后，
+      // 「两行在所有列上相同」就变成了「这一列取值相同」，会删掉证据没证明过的行。
+      // 所以在编辑这一步就拦住，而不是等到执行。
+      const original = Array.isArray(suggestion.params.columns)
+        ? suggestion.params.columns.filter((value): value is string => typeof value === 'string')
+        : suggestion.columns;
+      if (!sameColumnSet(columns, original)) {
+        const before = original.length > 0 ? `「${original.join('、')}」` : '整行';
+        const after = columns.length > 0 ? `「${columns.join('、')}」` : '整行';
+        return {
+          ok: false,
+          error: `判重范围不能在这里改：原建议是${before}，改成${after}会改变结论的含义。要换范围请回到检查结论重新确认。`,
+        };
+      }
       return { ok: true, action: withParams(suggestion, { columns }, columns) };
     }
 

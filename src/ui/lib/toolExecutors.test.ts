@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { profileDataset, runAllChecks, type Dataset } from '@/core';
+import { applyCleaningActions, profileDataset, runAllChecks, type Dataset } from '@/core';
 import { TOOL_INPUT_SCHEMAS } from '@/agent/shared/toolSchemas';
+import type { Issue } from '@/agent/shared/schemas';
 import { executeToolCall } from './toolExecutors';
+import { createEvidenceLedger } from './conclusionEvidence';
 
 /**
  * `query_rules` 会去加载 920 KB 的规则索引，而单测不该碰网络（也不该依赖 public/）。
@@ -603,5 +605,148 @@ describe('query_rules 的学科参数', () => {
     );
     expect(result.ok).toBe(true);
     expect(loadRuleIndexMock).toHaveBeenCalled();
+  });
+});
+
+/**
+ * 证据与动作必须对得上。
+ *
+ * 原实现只校验「证据的检查项与列是否相同」，不校验「这种证据支持哪种动作」，
+ * 于是一条缺失值结论也能建议按某列去重，并带着「证据已核对」进入审阅。
+ * 用户确认后真的会删行 —— 两名同分的学生会被当成同一条记录。
+ */
+describe('证据与动作的匹配（P0-1）', () => {
+  const scoreDataset: Dataset = {
+    rowCount: 4,
+    columns: [
+      { name: '学号', values: ['001', '002', '003', '004'] },
+      { name: '成绩', values: [85, 85, null, 90] },
+    ],
+  };
+
+  function missingLedger() {
+    const [missing] = runAllChecks(scoreDataset, { enabled: ['missing'] });
+    if (!missing) throw new Error('fixture 应当产出一条缺失问题');
+    const ledger = createEvidenceLedger();
+    return { ledger, evidenceId: ledger.recordCheck(missing, 1) };
+  }
+
+  it('缺失证据不能背书「按成绩去重」：降为待核对，不进入清洗队列', async () => {
+    const { ledger, evidenceId } = missingLedger();
+
+    const result = await executeToolCall(
+      'submit_issue',
+      {
+        checkId: 'missing',
+        severity: 'medium',
+        title: '「成绩」存在缺失值',
+        description: '该列有 1 个缺失值。',
+        columns: ['成绩'],
+        checkEvidenceId: evidenceId,
+        disposition: 'propose_cleaning',
+        suggestion: {
+          action: 'remove_duplicates',
+          params: { columns: ['成绩'] },
+          rationale: '两名学生成绩相同，建议去重',
+          columns: ['成绩'],
+        },
+        confidence: 0.6,
+      },
+      { dataset: scoreDataset, profile: profileDataset(scoreDataset), evidence: ledger },
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const output = result.output as Issue;
+    expect(output.disposition).toBe('needs_clarification');
+    // 降为待核对后必须丢掉可执行动作，否则界面上还能点「执行」
+    expect(output.suggestion.action).toBe('review_disposition_only');
+    expect(output.description).toContain('缺失值');
+    expect(output.description).toContain('待核对');
+  });
+
+  it('真正由重复检查产出的证据，仍可建议整行去重', async () => {
+    const duplicateDataset: Dataset = {
+      rowCount: 4,
+      columns: [
+        { name: '学号', values: ['001', '002', '001', '004'] },
+        { name: '成绩', values: [85, 85, 85, 90] },
+      ],
+    };
+    const [duplicate] = runAllChecks(duplicateDataset, { enabled: ['duplicates'] });
+    if (!duplicate) throw new Error('fixture 应当产出一条重复问题');
+    const ledger = createEvidenceLedger();
+    const evidenceId = ledger.recordCheck(duplicate);
+
+    const result = await executeToolCall(
+      'submit_issue',
+      {
+        checkId: 'duplicates',
+        severity: 'medium',
+        title: '发现 2 条完全重复的记录',
+        description: '第 1、3 行完全相同。',
+        columns: ['学号', '成绩'],
+        checkEvidenceId: evidenceId,
+        disposition: 'propose_cleaning',
+        suggestion: {
+          action: 'remove_duplicates',
+          params: { columns: [] },
+          rationale: '保留首次出现',
+          columns: [],
+        },
+        confidence: 0.9,
+      },
+      { dataset: duplicateDataset, profile: profileDataset(duplicateDataset), evidence: ledger },
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const output = result.output as Issue;
+    expect(output.disposition).toBe('propose_cleaning');
+
+    // 放行之后动作要真的能执行：整行重复删掉后出现的那一条
+    const executed = applyCleaningActions(duplicateDataset, [output.suggestion]);
+    expect(executed.dataset.rowCount).toBe(3);
+  });
+
+  it('整行重复的证据被改成单列去重时，同样降为待核对', async () => {
+    const duplicateDataset: Dataset = {
+      rowCount: 4,
+      columns: [
+        { name: '学号', values: ['001', '002', '001', '004'] },
+        { name: '成绩', values: [85, 85, 85, 90] },
+      ],
+    };
+    const [duplicate] = runAllChecks(duplicateDataset, { enabled: ['duplicates'] });
+    if (!duplicate) throw new Error('fixture 应当产出一条重复问题');
+    const ledger = createEvidenceLedger();
+    const evidenceId = ledger.recordCheck(duplicate);
+
+    const result = await executeToolCall(
+      'submit_issue',
+      {
+        checkId: 'duplicates',
+        severity: 'medium',
+        title: '成绩出现重复值',
+        description: '成绩列有相同取值。',
+        columns: ['学号', '成绩'],
+        checkEvidenceId: evidenceId,
+        disposition: 'propose_cleaning',
+        suggestion: {
+          action: 'remove_duplicates',
+          params: { columns: ['成绩'] },
+          rationale: '按成绩去重',
+          columns: ['成绩'],
+        },
+        confidence: 0.6,
+      },
+      { dataset: duplicateDataset, profile: profileDataset(duplicateDataset), evidence: ledger },
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const output = result.output as Issue;
+    expect(output.disposition).toBe('needs_clarification');
+    expect(output.description).toContain('整行');
   });
 });

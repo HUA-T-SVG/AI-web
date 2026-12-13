@@ -141,4 +141,24 @@ describe('parseDraft · 其它动作', () => {
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(parsed.action.params).toEqual({ columns: [] });
   });
+
+  it('remove_duplicates 不允许在改参时更换判重范围', () => {
+    const parsed = parseDraft(
+      action({ action: 'remove_duplicates', params: { columns: ['学号'] }, columns: ['学号'] }),
+      { groups: '', columns: '年龄', value: '' },
+      dataset,
+    );
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.error).toContain('判重范围不能在这里改');
+  });
+
+  it('remove_duplicates 原样保留判重范围时放行', () => {
+    const parsed = parseDraft(
+      action({ action: 'remove_duplicates', params: { columns: ['学号'] }, columns: ['学号'] }),
+      { groups: '', columns: '学号', value: '' },
+      dataset,
+    );
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.action.params).toEqual({ columns: ['学号'] });
+  });
 });
