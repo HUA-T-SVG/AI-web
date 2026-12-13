@@ -58,13 +58,19 @@ export function buildSummaryBlock(summary: DataSummary): string {
       `    唯一值数：${column.uniqueCount}`,
     ];
 
-    if (column.numeric) {
+    if (column.numericMasked) {
+      parts.push('    范围：原文已隐藏（疑似个人信息字段）');
+    } else if (column.numeric) {
       parts.push(
         `    范围：[${column.numeric.min}, ${column.numeric.max}]，均值 ${column.numeric.mean}，中位数 ${column.numeric.median}`,
       );
     }
 
-    if (column.distribution) {
+    if (column.distributionMasked) {
+      // 说清「不是没有分布，而是被隐私策略藏起来了」：否则模型会以为该列没有取值信息，
+      // 甚至编造类别名去建议归并。
+      parts.push('    取值分布：原文已隐藏（疑似个人信息字段，仅保留取值个数）');
+    } else if (column.distribution) {
       const pairs = Object.entries(column.distribution)
         .map(([value, count]) => `${escapeUntrusted(value)}: ${count}`)
         .join('，');

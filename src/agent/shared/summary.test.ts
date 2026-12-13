@@ -98,14 +98,65 @@ describe('结构摘要', () => {
     expect(education?.samples.length).toBeGreaterThan(0);
   });
 
-  it('分类列的取值分布保留原始写法 —— 这是刻意的', () => {
-    // 边界说明：脱敏保护的是「样例」，不是「取值分布」。
-    // 类别归并必须看得见 硕士 / 研究生 / 硕士研究生 的具体写法，
-    // 全抹掉这个功能就不成立了（设计文档 §3.3 的摘要示例本就带分布）。
+  it('普通分类列的取值分布保留原始写法 —— 这是刻意的', () => {
+    // 边界说明：脱敏保护的是「样例」与个人标识字段，
+    // 普通类别列必须看得见 硕士 / 研究生 / 硕士研究生 的具体写法，
+    // 全抹掉同义归并就废了（设计文档 §3.3 的摘要示例本就带分布）。
     const summary = summaryOf(makeDataset());
     const education = summary.columns.find((column) => column.name === '学历');
 
     expect(education?.distribution).toEqual({ 本科: 3, 硕士: 2, 本科在读: 1 });
+    expect(education?.distributionMasked).toBeUndefined();
+  });
+
+  it('姓名列的取值原文不外发：只保留取值个数', () => {
+    const dataset: Dataset = {
+      rowCount: 4,
+      columns: [
+        { name: '姓名', values: ['张伟', '李娜', '张伟', '王芳'] },
+        { name: '学历', values: ['本科', '硕士', '本科', '硕士'] },
+      ],
+    };
+
+    const summary = summaryOf(dataset);
+    const name = summary.columns.find((column) => column.name === '姓名');
+    const education = summary.columns.find((column) => column.name === '学历');
+
+    expect(name?.distribution).toBeUndefined();
+    expect(name?.distributionMasked).toBe(true);
+    expect(name?.uniqueCount).toBe(3);
+    // 唯一测试标记（三个真名）一个都不能出现在出站摘要里
+    const serialized = JSON.stringify(summary);
+    expect(serialized).not.toContain('张伟');
+    expect(serialized).not.toContain('李娜');
+    expect(serialized).not.toContain('王芳');
+    // 非标识列不受影响
+    expect(education?.distribution).toEqual({ 本科: 2, 硕士: 2 });
+  });
+
+  it('文件名也可能带个人信息：只保留扩展名', () => {
+    const summary = summaryOf(makeDataset());
+
+    expect(summary.fileName).toContain('.csv');
+    expect(summary.fileName).not.toContain('sample');
+  });
+
+  it('个人标识的数值列也不发极值与均值', () => {
+    const dataset: Dataset = {
+      rowCount: 4,
+      columns: [{
+        name: '手机号',
+        values: [13800138000, 13900139000, 13700137000, 13600136000],
+      }],
+    };
+
+    const summary = summaryOf(dataset);
+    const phone = summary.columns[0];
+
+    expect(phone?.type).toBe('number');
+    expect(phone?.numeric).toBeUndefined();
+    expect(phone?.numericMasked).toBe(true);
+    expect(JSON.stringify(summary)).not.toContain('13800138000');
   });
 
   it('取值分布最多保留前 20 个，避免宽表把摘要撑爆', () => {
