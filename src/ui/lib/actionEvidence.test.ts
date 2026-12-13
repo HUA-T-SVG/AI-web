@@ -17,14 +17,20 @@ function duplicateIssue(options?: Parameters<typeof runAllChecks>[1]): QualityIs
   return issue;
 }
 
-function proposal(checkId: string, action: string, columns: string[], params: Record<string, unknown> = {}): Issue {
+function proposal(
+  checkId: string,
+  action: string,
+  columns: string[],
+  params: Record<string, unknown> = {},
+  suggestionColumns: string[] = columns,
+): Issue {
   return {
     checkId,
     severity: 'medium',
     title: '示例结论',
     description: '示例描述',
     columns,
-    suggestion: { action, params, rationale: '示例理由', columns },
+    suggestion: { action, params, rationale: '示例理由', columns: suggestionColumns },
     confidence: 0.6,
   };
 }
@@ -65,7 +71,7 @@ describe('validateEvidenceAction', () => {
     };
     const issue = proposal('missing', 'remove_duplicates', ['成绩'], { columns: ['成绩'] });
 
-    const result = validateEvidenceAction(issue, check, duplicateDataset);
+    const result = validateEvidenceAction(issue, check);
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -77,16 +83,17 @@ describe('validateEvidenceAction', () => {
 
   it('重复证据 + 整行去重：放行', () => {
     const check = duplicateIssue();
-    const issue = proposal('duplicates', 'remove_duplicates', ['学号', '成绩'], { columns: [] });
+    // 整行去重的动作参数是空数组，问题本身仍可展示涉及的列
+    const issue = proposal('duplicates', 'remove_duplicates', ['学号', '成绩'], { columns: [] }, []);
 
-    expect(validateEvidenceAction(issue, check, duplicateDataset).ok).toBe(true);
+    expect(validateEvidenceAction(issue, check).ok).toBe(true);
   });
 
   it('整行重复的证据不能改成单列去重', () => {
     const check = duplicateIssue();
     const issue = proposal('duplicates', 'remove_duplicates', ['成绩'], { columns: ['成绩'] });
 
-    const result = validateEvidenceAction(issue, check, duplicateDataset);
+    const result = validateEvidenceAction(issue, check);
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toContain('整行');
@@ -97,7 +104,7 @@ describe('validateEvidenceAction', () => {
     const widened = proposal('duplicates', 'remove_duplicates', ['成绩'], { columns: ['成绩'] });
     const same = proposal('duplicates', 'remove_duplicates', ['学号'], { columns: ['学号'] });
 
-    expect(validateEvidenceAction(widened, check, duplicateDataset).ok).toBe(false);
-    expect(validateEvidenceAction(same, check, duplicateDataset).ok).toBe(true);
+    expect(validateEvidenceAction(widened, check).ok).toBe(false);
+    expect(validateEvidenceAction(same, check).ok).toBe(true);
   });
 });

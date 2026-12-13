@@ -34,15 +34,56 @@ describe('checkDuplicates', () => {
     expect(issues[0]?.evidence.rowIndices).toEqual([0, 2]);
   });
 
-  it('忽略空白与大小写差异后仍判为重复', () => {
+  it('空白与大小写差异只报疑似重复，不直接建议删除', () => {
     const issues = checkDuplicates(makeDataset([['张三 ', '20'], [' 张三', '20']]));
     expect(issues).toHaveLength(1);
+    // 原文不同，可能是两个不同的人（或两条不同记录），只能提示复核
+    expect(issues[0]?.title).toContain('疑似');
+    expect(issues[0]?.suggestion?.action).toBe('review_duplicates');
+    expect(issues[0]?.severity).toBe('medium');
+  });
+
+  it('数字 1 与文本 "1" 不算完全重复 —— 类型不同就是不同的记录', () => {
+    const dataset: Dataset = {
+      rowCount: 2,
+      columns: [
+        { name: '编号', values: [1, '1'] },
+        { name: '姓名', values: ['张三', '张三'] },
+      ],
+    };
+    const issues = checkDuplicates(dataset);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.title).toContain('疑似');
+    expect(issues[0]?.suggestion?.action).toBe('review_duplicates');
+  });
+
+  it('完全重复的建议参数只含 columns，空数组表示整行判重', () => {
+    const issues = checkDuplicates(
+      makeDataset([['张三', '20'], ['李四', '21'], ['张三', '20']]),
+    );
+    expect(issues[0]?.suggestion?.action).toBe('remove_duplicates');
+    expect(issues[0]?.suggestion?.params).toEqual({ columns: [] });
+  });
+
+  it('全空行不参与判重：两条 A 加两条空行只报一组重复', () => {
+    const issues = checkDuplicates(
+      makeDataset([
+        ['A', '1'],
+        ['A', '1'],
+        ['', ''],
+        ['', ''],
+      ]),
+    );
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.evidence.rowIndices).toEqual([0, 1]);
   });
 
   it('指定键列时只按键列判重', () => {
     const dataset = makeDataset([['张三', '20'], ['张三', '21']]);
     expect(checkDuplicates(dataset)).toEqual([]);
-    expect(checkDuplicates(dataset, { keyColumns: ['姓名'] })).toHaveLength(1);
+    const issues = checkDuplicates(dataset, { keyColumns: ['姓名'] });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.suggestion?.params).toEqual({ columns: ['姓名'] });
   });
 
   it('空数据集不报问题', () => {

@@ -1,5 +1,5 @@
 import type { Issue } from '@/agent/shared/schemas';
-import { actionDisplayName, type Dataset, type QualityIssue } from '@/core';
+import { actionDisplayName, type QualityIssue } from '@/core';
 import { checkLabel } from './checkLabels';
 
 /**
@@ -55,12 +55,13 @@ function sameColumns(left: readonly string[], right: readonly string[]): boolean
 /**
  * 重复检查的原判重范围。
  *
- * `checkDuplicates` 在建议参数里写了 `keyColumns`：整行判重时它就是全部列名。
- * 没有这个字段的旧结论不做额外限制 —— 拿不准时宁可放过，也不要误伤合法建议。
+ * `checkDuplicates` 在建议参数里写了 `columns`：空数组表示整行判重，非空表示
+ * 只按这几列判。没有这个字段的旧结论不做额外限制 —— 拿不准时宁可放过，
+ * 也不要误伤合法建议。
  */
-function duplicateKeyColumns(check: QualityIssue): string[] | null {
+function duplicateScope(check: QualityIssue): string[] | null {
   const params = check.suggestion?.params ?? {};
-  const value = params.keyColumns;
+  const value = params.columns;
   if (!Array.isArray(value)) return null;
   return value.filter((item): item is string => typeof item === 'string');
 }
@@ -68,14 +69,13 @@ function duplicateKeyColumns(check: QualityIssue): string[] | null {
 function duplicateScopeError(
   check: QualityIssue,
   targetColumns: readonly string[],
-  dataset: Dataset,
 ): string | null {
-  const keyColumns = duplicateKeyColumns(check);
+  const keyColumns = duplicateScope(check);
   if (keyColumns === null) return null;
 
-  const wholeRow = keyColumns.length === dataset.columns.length;
+  const wholeRow = keyColumns.length === 0;
   if (wholeRow) {
-    if (targetColumns.length === 0 || sameColumns(targetColumns, keyColumns)) return null;
+    if (targetColumns.length === 0) return null;
     return `「${checkLabel(check.checkId)}」这条证据判的是整行重复，不能改成按「${targetColumns.join('、')}」单列去重。这一条已保留为待核对，数据不会被改动。`;
   }
 
@@ -93,7 +93,6 @@ function duplicateScopeError(
 export function validateEvidenceAction(
   issue: Issue,
   check: QualityIssue | undefined,
-  dataset: Dataset,
 ): { ok: true } | { ok: false; reason: string } {
   const action = issue.suggestion.action;
   if (!actionChangesData(action)) return { ok: true };
@@ -110,7 +109,7 @@ export function validateEvidenceAction(
   }
 
   if (issue.checkId === 'duplicates' && action === 'remove_duplicates' && check) {
-    const error = duplicateScopeError(check, issue.suggestion.columns, dataset);
+    const error = duplicateScopeError(check, issue.suggestion.columns);
     if (error !== null) return { ok: false, reason: error };
   }
 

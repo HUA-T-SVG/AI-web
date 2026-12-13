@@ -1,4 +1,5 @@
 import { encodeRowKey } from '../encoding';
+import { normalizeKey } from '../normalize';
 import { isMissingValue, type CellValue, type Dataset } from '../types';
 import { actionDisplayName } from './actionLabels';
 import { chooseMergeWinner, countValues } from './mergeWinner';
@@ -217,8 +218,14 @@ function removeDuplicates(
   const keep: number[] = [];
   const seen = new Set<string>();
   for (let row = 0; row < dataset.rowCount; row += 1) {
+    const values = indices.map((index) => dataset.columns[index]?.values[row] ?? null);
+    // 全空行不参与去重，与检查页同一口径：Excel 尾部成片的空行不该被当成重复删掉。
+    if (values.every((value) => normalizeKey(value) === '')) {
+      keep.push(row);
+      continue;
+    }
     // 不能 String() 后拼接：数字 1 与文本 "1"、null 与 "null" 会被误判成重复
-    const key = encodeRowKey(indices.map((index) => dataset.columns[index]?.values[row] ?? null));
+    const key = encodeRowKey(values);
     if (seen.has(key)) continue;
     seen.add(key);
     keep.push(row);
