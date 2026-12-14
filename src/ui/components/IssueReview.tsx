@@ -68,11 +68,13 @@ function ParamFields({
   draft,
   onChange,
   error,
+  columns,
 }: {
   item: ReviewItem;
   draft: ActionParamDraft;
   onChange: (next: ActionParamDraft) => void;
   error: string | null;
+  columns: readonly string[];
 }) {
   const suggestion = item.issue.suggestion;
   const column = typeof suggestion.params.column === 'string' ? suggestion.params.column : '';
@@ -107,14 +109,20 @@ function ParamFields({
       {suggestion.action === 'trim_whitespace' ? (
         <>
           <label className="block text-xs text-ink" htmlFor={`${item.id}-columns`}>
-            要处理的列（逗号或顿号分隔）
+            要处理的列（逗号或顿号分隔；列名里的空格会原样保留）
           </label>
           <input
             id={`${item.id}-columns`}
+            list={`${item.id}-columns-options`}
             value={draft.columns}
             onChange={(event) => onChange({ ...draft, columns: event.target.value })}
             className={fieldClass}
           />
+          <datalist id={`${item.id}-columns-options`}>
+            {columns.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
         </>
       ) : null}
 
@@ -124,7 +132,7 @@ function ParamFields({
             目标列：<span className="font-medium">{column}</span>
           </p>
           <label className="block text-xs text-ink" htmlFor={`${item.id}-value`}>
-            填入值（数字按数值处理，其余按文本）
+            填入值
           </label>
           <input
             id={`${item.id}-value`}
@@ -132,21 +140,43 @@ function ParamFields({
             onChange={(event) => onChange({ ...draft, value: event.target.value })}
             className={fieldClass}
           />
+          <label className="block text-xs text-ink" htmlFor={`${item.id}-value-type`}>
+            值类型
+          </label>
+          <select
+            id={`${item.id}-value-type`}
+            value={draft.valueType ?? 'auto'}
+            onChange={(event) =>
+              onChange({ ...draft, valueType: event.target.value as ActionParamDraft['valueType'] })
+            }
+            className={fieldClass}
+          >
+            <option value="auto">自动识别（保留 001 这类编号）</option>
+            <option value="text">文本</option>
+            <option value="number">数值</option>
+            <option value="boolean">布尔</option>
+          </select>
         </>
       ) : null}
 
       {suggestion.action === 'remove_duplicates' ? (
         <>
           <label className="block text-xs text-ink" htmlFor={`${item.id}-columns`}>
-            按哪些列判重（留空表示按整行）
+            按哪些列判重（留空表示按整行；逗号或顿号分隔）
           </label>
           <input
             id={`${item.id}-columns`}
+            list={`${item.id}-columns-options`}
             value={draft.columns}
             onChange={(event) => onChange({ ...draft, columns: event.target.value })}
             className={fieldClass}
           />
-        </>
+          <datalist id={`${item.id}-columns-options`}>
+            {columns.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        </> 
       ) : null}
 
       {error !== null ? (
@@ -328,6 +358,7 @@ function IssueCard({ item, dataset, dataVersion, runVersion, historical, ruleCha
           draft={draft ?? draftOf(item.issue.suggestion)}
           onChange={setDraft}
           error={error}
+          columns={dataset?.columns.map((column) => column.name) ?? []}
         />
       ) : null}
 
