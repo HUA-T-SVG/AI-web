@@ -47,8 +47,12 @@ export function compareMissingCode(dataset: Dataset, column: string, code: strin
   if (index < 0 || !code.trim() || code.length > 80) return null;
   const preview = previewCleaningResult(dataset, [actionFor(column, code, 'as-missing', '清洗口径试算')]);
   if (preview.skippedActions > 0) return null;
+  // 与执行器同一判据：字符串或有限数字，按 String(value) 逐字匹配（999 不匹配 0999）
+  const matchingRowIndices = dataset.columns[index]!.values.flatMap((value, row) =>
+    (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) &&
+      String(value) === code ? [row] : []);
   return {
-    column, code, matchingRows: preview.changedCells,
+    column, code, matchingRows: preview.changedCells, matchingRowIndices,
     asMissing: metricsOf(preview.dataset.columns[index]!.values),
     keep: metricsOf(dataset.columns[index]!.values),
   };

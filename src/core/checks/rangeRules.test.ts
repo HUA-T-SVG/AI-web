@@ -19,6 +19,18 @@ describe('checkRangeRules', () => {
     expect(checkRangeRules(ds('年龄', [20, 30, 40]), [ageRule])).toEqual([]);
   });
 
+  it('证据保留原文与行号：999 与 0999 都展示，并标出解析值', () => {
+    const issues = checkRangeRules(ds('成绩', ['999', '80', '0999', '70']), [
+      { id: 'score', column: '成绩', min: 0, max: 100 },
+    ]);
+    expect(issues).toHaveLength(1);
+    const issue = issues[0]!;
+    expect(issue.evidence.rowIndices).toEqual([0, 2]);
+    expect(issue.evidence.statistics.values).toBe('999、0999');
+    expect(issue.evidence.statistics.valueRows).toContain('第 1 行：999');
+    expect(issue.evidence.statistics.valueRows).toContain('第 3 行：0999（解析为 999）');
+  });
+
   it('超出上界时报问题', () => {
     const issues = checkRangeRules(ds('年龄', [20, 999]), [ageRule]);
     expect(issues).toHaveLength(1);
