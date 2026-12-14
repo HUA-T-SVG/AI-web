@@ -9,6 +9,7 @@ const dataset: Dataset = {
     { name: '学历', values: ['本科', '硕士', '研究生', '本科在读'] },
     { name: '年龄', values: [20, null, 22, 23] },
     { name: '学号', values: ['001', '002', '003', '004'] },
+    { name: 'Student ID', values: ['s1', 's2', 's3', 's4'] },
   ],
 };
 
@@ -130,6 +131,58 @@ describe('parseDraft · 其它动作', () => {
       dataset,
     );
     expect(parsed).toMatchObject({ ok: false });
+  });
+
+  it('fill_missing 自动模式保留 001 这类编号 —— 不能静默变成 1', () => {
+    const parsed = parseDraft(
+      action({ action: 'fill_missing', params: { column: '学号' } }),
+      { groups: '', columns: '', value: '001' },
+      dataset,
+    );
+    expect(parsed.ok && parsed.action.params.value).toBe('001');
+  });
+
+  it('fill_missing 显式选类型：文本保留原样，数值才转换', () => {
+    const asText = parseDraft(
+      action({ action: 'fill_missing', params: { column: '学号' } }),
+      { groups: '', columns: '', value: '001', valueType: 'text' },
+      dataset,
+    );
+    expect(asText.ok && asText.action.params.value).toBe('001');
+
+    const asNumber = parseDraft(
+      action({ action: 'fill_missing', params: { column: '年龄' } }),
+      { groups: '', columns: '', value: '001', valueType: 'number' },
+      dataset,
+    );
+    expect(asNumber.ok && asNumber.action.params.value).toBe(1);
+
+    const badBoolean = parseDraft(
+      action({ action: 'fill_missing', params: { column: '年龄' } }),
+      { groups: '', columns: '', value: '001', valueType: 'boolean' },
+      dataset,
+    );
+    expect(badBoolean).toMatchObject({ ok: false });
+  });
+
+  it('trim_whitespace 的列名里可以带空格，不再被切成两列', () => {
+    const parsed = parseDraft(
+      action({ action: 'trim_whitespace', params: { column: 'Student ID' }, columns: ['Student ID'] }),
+      { groups: '', columns: 'Student ID', value: '' },
+      dataset,
+    );
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.action.params).toEqual({ columns: ['Student ID'] });
+  });
+
+  it('trim_whitespace 仍支持顿号分隔多列', () => {
+    const parsed = parseDraft(
+      action({ action: 'trim_whitespace', params: { column: '学号' }, columns: ['学号'] }),
+      { groups: '', columns: '学号、Student ID', value: '' },
+      dataset,
+    );
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.action.params).toEqual({ columns: ['学号', 'Student ID'] });
   });
 
   it('remove_duplicates 留空表示按整行判重', () => {

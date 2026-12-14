@@ -19,7 +19,12 @@ const EDITABLE_ACTION_SET = new Set([
   'remove_duplicates',
 ]);
 
-const SPLIT = /[,，、;；\s]+/;
+const SPLIT_NAMES = /[,，、;；]+/;
+/**
+ * 类别归并允许空格分隔写法（「硕士 研究生」），列名不允许 ——
+ * 列名里的空格是名字的一部分（`Student ID`），按空格切会把一列拆成两列。
+ */
+const SPLIT_VALUES = /[,，、;；\s]+/;
 
 export interface ActionParamDraft {
   /** 类别归并：一行一组，组内用逗号/顿号/空格分隔 */
@@ -28,6 +33,11 @@ export interface ActionParamDraft {
   columns: string;
   /** 填入值：数字、true/false 或任意文本 */
   value: string;
+  /**
+   * 填入值的类型。缺省按 auto 处理：数字字面量转数字，但 `001` 这类
+   * 以 0 开头的编号保留文本 —— 问卷里的学号/编号经常是这个形状。
+   */
+  valueType?: 'auto' | 'text' | 'number' | 'boolean';
 }
 
 export function isEditableAction(action: string): boolean {
@@ -84,8 +94,16 @@ export function validateReviewAction(action: CleaningAction, issueColumns: reado
 }
 
 function splitNames(text: string): string[] {
+  return splitBy(text, SPLIT_NAMES);
+}
+
+function splitValues(text: string): string[] {
+  return splitBy(text, SPLIT_VALUES);
+}
+
+function splitBy(text: string, pattern: RegExp): string[] {
   return text
-    .split(SPLIT)
+    .split(pattern)
     .map((item) => item.trim())
     .filter(Boolean);
 }
@@ -108,8 +126,18 @@ export function draftOf(suggestion: CleaningAction): ActionParamDraft {
     typeof params.value === 'boolean'
       ? String(params.value)
       : '';
+  // 按建议里的原始类型回显：布尔/数字保持原类型；文本交给「自动识别」，
+  // 它会保住 001 这类编号，又把「0」「3.5」当数字（AI 常在两者间摇摆）。
+  const valueType: ActionParamDraft['valueType'] =
+    typeof params.value === 'boolean'
+      ? 'boolean'
+      : typeof params.value === 'number'
+        ? 'number'
+        : typeof params.value === 'string'
+          ? 'auto'
+          : undefined;
 
-  return { groups, columns, value };
+  return { groups, columns, value, valueType };
 }
 
 function missingColumn(dataset: Dataset, name: string): boolean {
@@ -127,12 +155,28 @@ function withParams(suggestion: CleaningAction, params: Record<string, unknown>,
   return { ...suggestion, params, columns };
 }
 
-/** 填值：数字与布尔按字面类型解析，其余保持字符串 */
-function parseCellValue(text: string): CellValue | null {
+/**
+ * 填值解析。
+ *
+ * `auto` 与显式类型分开：自动模式只把「看起来是数字、且没有丢掉信息」的输入
+ * 转成数字。`001` 转成 1 会静默改掉编号，所以以 0 开头的数字串一律按文本保留；
+ * 用户确实要数字时可以显式选「数值」。
+ */
+function parseCellValue(text: string, type: ActionParamDraft['valueType'] = 'auto'): CellValue | null {
   const trimmed = text.trim();
   if (trimmed === '') return null;
+
+  if (type === 'text') return text;
+  if (type === 'number') {
+    return /^-?\d+(\.\d+)?$/.test(trimmed) ? Number(trimmed) : null;
+  }
+  if (type === 'boolean') {
+    return trimmed === 'true' ? true : trimmed === 'false' ? false : null;
+  }
+
   if (trimmed === 'true') return true;
   if (trimmed === 'false') return false;
+  if (/^-?0\d+/.test(trimmed)) return text;
   if (/^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
   return text;
 }
@@ -156,7 +200,7 @@ export function parseDraft(
 
       const groups = draft.groups
         .split('\n')
-        .map((line) => splitNames(line))
+        .map((line) => splitValues(line))
         .filter((group) => group.length > 0);
       if (groups.length === 0) return { ok: false, error: '至少填一组要归并的写法，例如「硕士、研究生」' };
       const tooShort = groups.find((group) => group.length < 2);
@@ -181,8 +225,16 @@ export function parseDraft(
       if (missingColumn(dataset, column)) {
         return { ok: false, error: `数据里没有名为「${column}」的列` };
       }
-      const value = parseCellValue(draft.value);
-      if (value === null) return { ok: false, error: '填入的值不能为空' };
+      const value = parseCellValue(draft.value, draft.valueType ?? 'auto');
+      if (value === null) {
+        const error =
+          draft.valueType === 'number'
+            ? '填入的值是数字类型，请填写一个有限数字'
+            : draft.valueType === 'boolean'
+              ? '填入的值是布尔类型，请填写 true 或 false'
+              : '填入的值不能为空';
+        return { ok: false, error };
+      }
       return { ok: true, action: withParams(suggestion, { column, value }, [column]) };
     }
 
