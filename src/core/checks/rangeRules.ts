@@ -62,8 +62,8 @@ export function checkRangeRules(dataset: Dataset, rules: readonly RangeRule[]): 
     if (!hasAllowed && !hasBound) continue;
 
     for (const { column, index: columnIndex } of matches) {
-      const numericViolations: { index: number; value: number }[] = [];
-      const allowedViolations: { index: number; value: string }[] = [];
+      const numericViolations: { index: number; raw: string; parsed: number }[] = [];
+      const allowedViolations: { index: number; raw: string }[] = [];
 
       for (let i = 0; i < column.values.length; i += 1) {
         const raw = column.values[i];
@@ -72,9 +72,12 @@ export function checkRangeRules(dataset: Dataset, rules: readonly RangeRule[]): 
         if (hasBound) {
           const value = parseNumeric(raw);
           if (value !== null) {
-            if (rule.min !== undefined && value < rule.min) numericViolations.push({ index: i, value });
-            else if (rule.max !== undefined && value > rule.max) {
-              numericViolations.push({ index: i, value });
+            // 原文与解析值分开存：0999 与 999 解析后相同，但原文不同 ——
+            // 只留解析值会让证据把 0999 展示成 999，用户分不清哪一行还没处理。
+            if (rule.min !== undefined && value < rule.min) {
+              numericViolations.push({ index: i, raw: String(raw), parsed: value });
+            } else if (rule.max !== undefined && value > rule.max) {
+              numericViolations.push({ index: i, raw: String(raw), parsed: value });
             }
           }
         }
@@ -82,7 +85,7 @@ export function checkRangeRules(dataset: Dataset, rules: readonly RangeRule[]): 
         if (hasAllowed) {
           // 分类列按「去掉首尾空白后的字符串」比较：`本科 ` 与 `本科` 是同一个取值
           const text = String(raw).trim();
-          if (!allowedSet.has(text)) allowedViolations.push({ index: i, value: text });
+          if (!allowedSet.has(text)) allowedViolations.push({ index: i, raw: String(raw) });
         }
       }
 
@@ -111,12 +114,30 @@ export function checkRangeRules(dataset: Dataset, rules: readonly RangeRule[]): 
             ? `「${rule.column}」有 ${violationCount} 个取值不在允许清单内`
             : `「${rule.column}」有 ${violationCount} 个取值超出合理范围`;
 
-      const examples = [
-        ...new Set([
-          ...numericViolations.map((item) => String(item.value)),
-          ...allowedViolations.map((item) => item.value),
-        ]),
-      ].slice(0, 5);
+      // 示例按原文去重（不是按解析值去重）：999 与 0999 都要出现。
+      const rowExamples = [
+        ...numericViolations.map((item) => ({ index: item.index, raw: item.raw, parsed: item.parsed as number | null })),
+        ...allowedViolations.map((item) => ({ index: item.index, raw: item.raw, parsed: null })),
+      ].sort((left, right) => left.index - right.index);
+      const examples: typeof rowExamples = [];
+      const seenExamples = new Set<string>();
+      for (const item of rowExamples) {
+        if (seenExamples.has(item.raw)) continue;
+        seenExamples.add(item.raw);
+        examples.push(item);
+        if (examples.length >= 5) break;
+      }
+
+      const exampleText = examples.map((item) => item.raw).join('、');
+      // 行号、原文、解析值写在一行：证据同时回答「哪一行」「原样是什么」「按什么数算的」
+      const rowText = examples
+        .map((item) => {
+          const parsed = item.parsed !== null && item.raw.trim() !== String(item.parsed)
+            ? `（解析为 ${item.parsed}）`
+            : '';
+          return `第 ${item.index + 1} 行：${item.raw}${parsed}`;
+        })
+        .join('；');
 
       issues.push({
         id: createIssueId('range-rules', `${rule.id}-${columnIndex}`),
@@ -135,7 +156,8 @@ export function checkRangeRules(dataset: Dataset, rules: readonly RangeRule[]): 
             // 证据是给人看的：列序号与界面其它地方一致从 1 起。
             // 行下标仍在 rowIndices 里保持 0 基，由展示层 +1（内部统一的约定）
             columnNumber: columnIndex + 1,
-            values: examples.join('、'),
+            values: exampleText,
+            valueRows: rowText,
             ...(hasAllowed ? { allowedValues: allowed.join('、') } : {}),
           },
         },

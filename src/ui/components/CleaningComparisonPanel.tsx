@@ -7,6 +7,13 @@ import {
 } from '@/ui/lib/cleaningComparison';
 import { Button } from './base/Button';
 
+/** 本次试算实际会改哪些行 —— 只给数量时，用户不知道 0999 有没有被算进去。 */
+function matchedRowsText(indices: readonly number[] | undefined): string {
+  if (!indices || indices.length === 0) return '';
+  const shown = indices.slice(0, 10).map((index) => index + 1).join('、');
+  return `（仅第 ${shown}${indices.length > 10 ? ' 等' : ''} 行）`;
+}
+
 export function CleaningComparisonPanel({
   dataset, column, suggestedCode, suggestedCodeSource = 'ai', dataVersion, checkCode, onChoose,
 }: {
@@ -54,7 +61,9 @@ export function CleaningComparisonPanel({
         </form>
         {result ? (
           <>
-            <p role="status">匹配 {result.matchingRows} 行。两种口径均保留全部数据行；试算没有改动数据。</p>
+            <p role="status">
+              匹配 {result.matchingRows} 行{matchedRowsText(result.matchingRowIndices)}。两种口径均保留全部数据行；试算没有改动数据。
+            </p>
             <fieldset className="grid gap-2 sm:grid-cols-2">
               <legend className="sr-only">选择清洗口径</legend>
               {(['as-missing', 'keep'] as const).map((key) => {

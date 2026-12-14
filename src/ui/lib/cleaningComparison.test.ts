@@ -12,6 +12,8 @@ describe('清洗口径试算', () => {
   it('对比两种统计，与实际动作一致且保留非匹配值和其他列', () => {
     const comparison = compareMissingCode(dataset, '成绩', '999')!;
     expect(comparison.matchingRows).toBe(2);
+    // 按原码逐字匹配：999 与文本 "999"，不含 0999 与 "999.0"
+    expect(comparison.matchingRowIndices).toEqual([0, 1]);
     expect(comparison.keep).toMatchObject({ validNumeric: 4, missing: 1, missingRate: 1 / 7 });
     expect(comparison.keep.mean).toBeCloseTo((999 * 3 + 80) / 4);
     expect(comparison.asMissing).toEqual({ validNumeric: 2, missing: 3, missingRate: 3 / 7, mean: 539.5 });

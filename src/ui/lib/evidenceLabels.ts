@@ -3,6 +3,7 @@ const LABELS: Record<string, string> = {
   violationCount: '越界取值数',
   columnNumber: '列序号',
   values: '越界取值',
+  valueRows: '逐行取值（行号：原文）',
   ruleId: '规则标识',
   missingCount: '缺失数',
   missingRate: '缺失率',

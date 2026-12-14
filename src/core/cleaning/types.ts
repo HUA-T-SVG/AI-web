@@ -34,6 +34,8 @@ export interface CleaningComparison {
   column: string;
   code: string;
   matchingRows: number;
+  /** 被这个码精确匹配到的行下标（0 基）。旧版本留下的记录可能没有 */
+  matchingRowIndices?: number[];
   asMissing: ComparisonMetrics;
   keep: ComparisonMetrics;
 }
