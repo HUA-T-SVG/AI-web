@@ -191,4 +191,9 @@ describe('系统指令', () => {
       expect(SYSTEM_INSTRUCTIONS, `追问纪律里缺少「${keyword}」`).toContain(keyword);
     }
   });
+
+  it('字段未确认适用的规则只能当线索，不能写进字段级证据', () => {
+    expect(SYSTEM_INSTRUCTIONS).toContain('字段适用性：未确认适用');
+    expect(SYSTEM_INSTRUCTIONS).toContain('不能写进 ruleEvidenceIds');
+  });
 });

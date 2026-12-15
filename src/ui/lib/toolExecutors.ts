@@ -357,12 +357,16 @@ export async function executeToolCall(
           // 要真开稠密路，重建索引时得用 `--embedder bge`
           queryModel: MODEL_ID,
         });
-        // 从出站和证据台账同时排除冲突候选；范围之外的候选也不能借别的字段获得证据 ID。
+        // 从出站和证据台账同时排除冲突候选。
+        // 字段没有精确匹配的命中仍要返回，但标明「未确认适用」：
+        // 「最高修习层级」和规则声明的「最高学历」是同一个字段的两种叫法，
+        // 静默丢掉会让模型以为没有相关规则。这类条目没有证据编号，
+        // 模型可以据此追问字段对应关系，不能拿它背书字段级结论。
         const references = hits.flatMap((hit) => {
-          if (!policy) return [{ hit, columns: scopedColumns }];
-          // 带字段条件时必须明确列；不定位字段的全局参考给模型，但永远不作为字段级清洗证据。
+          if (!policy) return [{ hit, columns: scopedColumns, unconfirmed: false }];
+          // 没指定字段时无法核对适用字段，仍只给通用参考，避免无关问题拿到字段专用规则。
           if (!scopedColumns.length) return ruleRelationship(hit.rule, [], policy) === 'reference'
-            ? [{ hit, columns: [] }] : [];
+            ? [{ hit, columns: [], unconfirmed: false }] : [];
           const relations = scopedColumns.map((column) => ({
             column, status: ruleRelationship(hit.rule, [column], policy, code),
           }));
@@ -370,14 +374,19 @@ export async function executeToolCall(
           // 模型仍可对另一列单独查询。
           if (relations.some(({ status }) => status === 'conflict')) return [];
           const applicable = relations.filter(({ status }) => status === 'reference').map(({ column }) => column);
-          return applicable.length ? [{ hit, columns: applicable }] : [];
+          return applicable.length
+            ? [{ hit, columns: applicable, unconfirmed: false }]
+            : [{ hit, columns: [], unconfirmed: true }];
         });
         return {
           ok: true,
           output: { count: references.length, ...local,
-            rules: references.map(({ hit, columns }) => ({
+            rules: references.map(({ hit, columns, unconfirmed }) => ({
             ...ruleHitForModel(hit),
-            ...(context.evidence
+            // 未确认适用的条目要列出规则声明的字段，模型才能换列重查或向用户确认。
+            ...(unconfirmed
+              ? { 字段适用性: '未确认适用', 适用字段: hit.rule.适用字段 } : {}),
+            ...(!unconfirmed && context.evidence
               ? { evidenceId: context.evidence.recordRule(hit, columns) } : {}),
           })) },
         };

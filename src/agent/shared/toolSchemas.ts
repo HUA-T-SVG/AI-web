@@ -53,7 +53,10 @@ export const TOOL_INPUT_SCHEMAS = {
     columns: z
       .array(z.string())
       .optional()
-      .describe('当前相关的列名。列名命中规则声明的别名时会加权，这是最可靠的信号'),
+      .describe(
+        '当前相关的列名。它既用于给规则加权，也用于核对规则声明的适用字段；' +
+          '不传时无法确认字段，只返回通用参考。按字段查规则时请传',
+      ),
     code: z.string().trim().min(1).max(80).optional()
       .describe('只有用户明确提到某一码且需要判断它的含义时才填；同时只传一个明确的 columns 字段。浏览器只返回语义状态，不回传本地定义。'),
     subject: z
