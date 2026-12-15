@@ -53,6 +53,8 @@ ${availableChecks}`,
   query_rules: {
     description:
       '按字段查询本批确认状态和知识库参考。本批已确认的口径优先；知识库命中不证明适用。' +
+      '命中规则的适用字段与传入字段没有精确匹配时仍会返回，但会标「字段适用性：未确认适用」并列出它的适用字段 —— ' +
+      '这类规则只能当线索，不能当字段级依据（没有 evidenceId）。' +
       '如果用户明确给出某一码，传入 code 和唯一的 columns 字段，浏览器会返回本批已确认的含义或 unknown。',
     inputSchema: TOOL_INPUT_SCHEMAS.query_rules,
   },

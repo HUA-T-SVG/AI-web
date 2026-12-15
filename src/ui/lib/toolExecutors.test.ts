@@ -625,6 +625,82 @@ describe('query_rules 的学科参数', () => {
 });
 
 /**
+ * 字段写法不同不说明规则不适用（「最高修习层级」就是「最高学历」）。
+ * 旧实现在按字段核对后直接丢掉不匹配的命中，模型拿不到线索也不知道该换列重查。
+ */
+describe('query_rules 字段适用性（P0-3）', () => {
+  const aliasedDataset: Dataset = {
+    rowCount: 2,
+    columns: [
+      { name: '最高修习层级', values: ['研究生', '本科'] },
+      { name: '学历', values: ['研究生', '本科'] },
+      { name: '最高学历', values: ['硕士', '本科'] },
+    ],
+  };
+  const aliasedContext = { dataset: aliasedDataset, profile: profileDataset(aliasedDataset) };
+  const policy = { rules: {}, codes: {} };
+  const fakeIndex = {
+    dim: 2,
+    rrfK: 60,
+    topK: 5,
+    model: 'test-stub',
+    builtAt: '2026-01-01T00:00:00.000Z',
+    entries: [
+      {
+        id: 'r-field',
+        学科: ['通用'],
+        适用字段: ['学历', '最高学历'],
+        entry: { 标题: '学历口径', 类别: '数据标准', 规则内容: '学历与学位是两个口径。' },
+        embedding: [1, 0],
+        sparse: { 学历: 1, 最高: 1, 高学: 1 },
+      },
+      {
+        id: 'r-generic',
+        学科: ['通用'],
+        适用字段: [],
+        entry: { 标题: '通用规则', 类别: '数据标准', 规则内容: '通用的数据质量口径。' },
+        embedding: [1, 0],
+        sparse: { 学历: 1, 通用: 1 },
+      },
+    ],
+  };
+  type RuleOut = { id: string; 字段适用性?: string; 适用字段?: string[]; evidenceId?: string };
+
+  beforeEach(() => {
+    loadRuleIndexMock.mockReset();
+    loadRuleIndexMock.mockResolvedValue(fakeIndex);
+  });
+
+  async function rulesOf(input: { query: string; columns?: string[] }, ledger: ReturnType<typeof createEvidenceLedger>) {
+    const result = await executeToolCall('query_rules', input, {
+      ...aliasedContext, batchPolicy: policy, evidence: ledger,
+    });
+    if (!result.ok) throw new Error(result.error);
+    return (result.output as { rules: RuleOut[] }).rules;
+  }
+
+  it('字段没有精确匹配时仍返回，但标成未确认适用、不登记字段级证据', async () => {
+    const rules = await rulesOf({ query: '学历 最高学历', columns: ['最高修习层级'] }, createEvidenceLedger());
+    const fieldRule = rules.find((rule) => rule.id === 'r-field');
+    expect(fieldRule).toMatchObject({ 字段适用性: '未确认适用', 适用字段: ['学历', '最高学历'] });
+    expect(fieldRule?.evidenceId).toBeUndefined();
+    expect(rules.find((rule) => rule.id === 'r-generic')?.evidenceId).toMatch(/^R-/);
+  });
+
+  it('字段精确匹配时照常登记证据', async () => {
+    const rules = await rulesOf({ query: '学历 最高学历', columns: ['最高学历'] }, createEvidenceLedger());
+    const fieldRule = rules.find((rule) => rule.id === 'r-field');
+    expect(fieldRule?.evidenceId).toMatch(/^R-/);
+    expect(fieldRule?.字段适用性).toBeUndefined();
+  });
+
+  it('没传字段时只返回通用参考', async () => {
+    const rules = await rulesOf({ query: '学历 最高学历' }, createEvidenceLedger());
+    expect(rules.map((rule) => rule.id)).toEqual(['r-generic']);
+  });
+});
+
+/**
  * 证据与动作必须对得上。
  *
  * 原实现只校验「证据的检查项与列是否相同」，不校验「这种证据支持哪种动作」，
