@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { applyCleaningActions, profileDataset, runAllChecks, type Dataset } from '@/core';
+import {
+  applyCleaningActions,
+  profileDataset,
+  runAllChecks,
+  type Dataset,
+  type QualityIssue,
+} from '@/core';
 import { TOOL_INPUT_SCHEMAS } from '@/agent/shared/toolSchemas';
 import type { Issue } from '@/agent/shared/schemas';
 import { executeToolCall } from './toolExecutors';
@@ -10,9 +16,10 @@ import { createEvidenceLedger } from './conclusionEvidence';
  * 这里只替换**索引加载**这一步：检索算法本身由 `src/knowledge/retrieve.test.ts`
  * 用真实索引测，执行器这一层要测的是校验与出站塑形。
  */
-const { loadRuleIndexMock, runChecksInWorkerMock } = vi.hoisted(() => ({
+const { loadRuleIndexMock, runChecksInWorkerMock, runSynonymCheckInWorkerMock } = vi.hoisted(() => ({
   loadRuleIndexMock: vi.fn(),
   runChecksInWorkerMock: vi.fn(),
+  runSynonymCheckInWorkerMock: vi.fn(),
 }));
 
 vi.mock('@/knowledge/loadRules', () => ({
@@ -29,6 +36,10 @@ vi.mock('@/ui/lib/workerChecks', () => ({
   runChecksInWorker: runChecksInWorkerMock,
   profileInWorker: vi.fn(),
   isChecksWorkerAvailable: () => true,
+}));
+
+vi.mock('@/ui/lib/workerSynonyms', () => ({
+  runSynonymCheckInWorker: runSynonymCheckInWorkerMock,
 }));
 
 const dataset: Dataset = {
@@ -48,6 +59,11 @@ describe('工具执行器', () => {
       async (target: Dataset, options?: Parameters<typeof runAllChecks>[1]) =>
         runAllChecks(target, options),
     );
+    runSynonymCheckInWorkerMock.mockReset().mockImplementation(async (target: Dataset) => ({
+      issues: runAllChecks(target, { enabled: ['category-synonyms'] }),
+      degraded: false,
+      embeddedKeyCount: 0,
+    }));
   });
 
   it('跑通一个真实检查并返回问题列表', async () => {
@@ -395,6 +411,127 @@ describe('工具结果的出站边界', () => {
     if (!result.ok) throw new Error(result.error);
     // 没有缺失就不该凭空生成问题
     expect((result.output as { count: number }).count).toBe(0);
+  });
+});
+
+/**
+ * 检查页的类别同义是「确定性与字面/结构检查 + 独立的语义 Worker」两条路。
+ * AI 的 run_checks 原先只走普通 Worker，模型在语义就绪时也看不到
+ * 「硕士／研究生」这类问题；降级时更拿不到任何提示。这里把两条路统一，
+ * 并让工具输出说明语义层到底跑了没有。
+ */
+describe('run_checks 类别同义走语义管道（P1-3）', () => {
+  const synonymDataset: Dataset = {
+    rowCount: 4,
+    columns: [
+      { name: '学历', values: ['硕士', '研究生', '硕士', null] },
+      { name: '年龄', values: [20, 21, 22, 23] },
+    ],
+  };
+  const synonymContext = { dataset: synonymDataset, profile: profileDataset(synonymDataset) };
+  const semanticIssue: QualityIssue = {
+    id: 'semantic-1',
+    checkId: 'category-synonyms',
+    severity: 'low',
+    title: '「学历」列有语义相近的取值，需人工确认',
+    description: '该列有 2 个取值在语义上相近，需人工确认。',
+    evidence: {
+      columns: ['学历'],
+      statistics: { variantCount: 2, semanticSimilarity: 0.7195, confidence: 0.45 },
+    },
+    suggestion: {
+      action: 'merge_categories',
+      params: { column: '学历', groups: [['硕士', '研究生']] },
+      rationale: '归并前需人工确认。',
+    },
+    confidence: 0.45,
+  };
+  const literalIssue: QualityIssue = {
+    ...semanticIssue,
+    id: 'literal-1',
+    title: '「学历」列存在同类别的多种写法',
+    confidence: 0.85,
+  };
+
+  beforeEach(() => {
+    runChecksInWorkerMock.mockReset().mockImplementation(
+      async (target: Dataset, options?: Parameters<typeof runAllChecks>[1]) =>
+        runAllChecks(target, options),
+    );
+    runSynonymCheckInWorkerMock.mockReset();
+  });
+
+  it('语义就绪时合并语义问题，并把基础检查限定在不含类别同义的范围内', async () => {
+    runSynonymCheckInWorkerMock.mockResolvedValue({
+      issues: [semanticIssue],
+      degraded: false,
+      embeddedKeyCount: 2,
+    });
+
+    const result = await executeToolCall(
+      'run_checks',
+      { checkIds: ['missing', 'category-synonyms'], columns: ['学历'] },
+      synonymContext,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const output = result.output as {
+      count: number;
+      issues: { checkId: string; title: string }[];
+      synonymCheck?: { status: string; embeddedKeyCount: number; degradedReason?: string };
+    };
+    expect(runSynonymCheckInWorkerMock).toHaveBeenCalledTimes(1);
+    expect(runSynonymCheckInWorkerMock.mock.calls[0]![0].columns.map((column: { name: string }) => column.name))
+      .toEqual(['学历']);
+    expect(runChecksInWorkerMock).toHaveBeenCalledTimes(1);
+    expect(runChecksInWorkerMock.mock.calls[0]![1]).toMatchObject({ enabled: ['missing'] });
+    expect(output.count).toBe(2);
+    expect(output.issues.map((issue) => issue.title)).toEqual(
+      expect.arrayContaining([semanticIssue.title]),
+    );
+    expect(output.issues.some((issue) => issue.checkId === 'missing')).toBe(true);
+    expect(output.synonymCheck).toEqual({ status: 'ready', embeddedKeyCount: 2 });
+  });
+
+  it('语义降级时返回 degraded 与原因，字面/结构结果照常保留', async () => {
+    runSynonymCheckInWorkerMock.mockResolvedValue({
+      issues: [literalIssue],
+      degraded: true,
+      degradedReason: '语义模型不可用（离线）',
+      embeddedKeyCount: 0,
+    });
+
+    const result = await executeToolCall(
+      'run_checks',
+      { checkIds: ['category-synonyms'] },
+      synonymContext,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const output = result.output as {
+      count: number;
+      issues: { title: string }[];
+      synonymCheck?: { status: string; embeddedKeyCount: number; degradedReason?: string };
+    };
+    // 只请求类别同义时不能再去普通 Worker 跑一遍，否则字面问题会重复出现
+    expect(runChecksInWorkerMock).not.toHaveBeenCalled();
+    expect(output.count).toBe(1);
+    expect(output.issues[0]?.title).toBe(literalIssue.title);
+    expect(output.synonymCheck).toEqual({
+      status: 'degraded',
+      degradedReason: '语义模型不可用（离线）',
+      embeddedKeyCount: 0,
+    });
+  });
+
+  it('没请求类别同义时不碰语义管道，也不带 synonymCheck', async () => {
+    const result = await executeToolCall('run_checks', { checkIds: ['missing'] }, synonymContext);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(runSynonymCheckInWorkerMock).not.toHaveBeenCalled();
+    expect(result.output).not.toHaveProperty('synonymCheck');
   });
 });
 
