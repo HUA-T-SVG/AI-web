@@ -45,6 +45,11 @@ describe('工具定义', () => {
       expect(description, `检查项「${check.id}」缺少说明`).toContain(check.title);
     }
   });
+
+  it('run_checks 说明类别同义的语义层降级要告诉模型', () => {
+    expect(agentTools.run_checks.description).toContain('synonymCheck');
+    expect(agentTools.run_checks.description).toContain('degraded');
+  });
 });
 
 describe('Agent 构造', () => {

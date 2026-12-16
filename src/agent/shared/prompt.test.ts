@@ -196,4 +196,9 @@ describe('系统指令', () => {
     expect(SYSTEM_INSTRUCTIONS).toContain('字段适用性：未确认适用');
     expect(SYSTEM_INSTRUCTIONS).toContain('不能写进 ruleEvidenceIds');
   });
+
+  it('类别同义的语义层降级时必须让模型明说', () => {
+    expect(SYSTEM_INSTRUCTIONS).toContain('synonymCheck.status');
+    expect(SYSTEM_INSTRUCTIONS).toContain('不能当作已经查过语义');
+  });
 });

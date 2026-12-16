@@ -36,7 +36,8 @@ export const agentTools = {
   },
   run_checks: {
     description: `在用户浏览器内运行确定性数据质量检查，原始数据不会上传。一次可以传多个检查项。可用检查项：
-${availableChecks}`,
+${availableChecks}
+类别同义写法（category-synonyms）会连同端侧语义层一起检查；结果里的 synonymCheck.status 为 degraded 表示语义层这次没有检查完，必须向用户说明，不能当作已经查过语义。`,
     inputSchema: TOOL_INPUT_SCHEMAS.run_checks,
   },
   describe_column: {

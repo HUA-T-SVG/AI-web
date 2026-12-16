@@ -1,4 +1,4 @@
-import type { Dataset, DatasetProfile, RangeRule } from '@/core';
+import type { Dataset, DatasetProfile, QualityIssue, RangeRule } from '@/core';
 import { listChecks } from '@/core';
 import { TOOL_INPUT_SCHEMAS, type ToolName } from '@/agent/shared/toolSchemas';
 import { normalizeIssueDisposition, type CheckPlan, type Issue } from '@/agent/shared/schemas';
@@ -6,6 +6,7 @@ import { columnDetailForModel, issueForModel, ruleHitForModel } from '@/agent/sh
 import { loadRuleIndex, RuleIndexUnavailableError } from '@/knowledge/loadRules';
 import { retrieveRules } from '@/knowledge/retrieve';
 import { runChecksInWorker } from '@/ui/lib/workerChecks';
+import { runSynonymCheckInWorker } from '@/ui/lib/workerSynonyms';
 import { embedder } from '@/embedding/instance';
 import { MODEL_ID } from '@/embedding/loadModel';
 import type { EvidenceLedger } from './conclusionEvidence';
@@ -63,6 +64,9 @@ const DIAGNOSTIC_CHECK_ID = 'check-failed';
  * 上限本身有代价（每条一轮），但它也是载荷与轮次的防线 —— 第 9 条必须被拒绝。
  */
 export const MAX_SUBMIT_ISSUES = 8;
+
+/** 与 core/checks/index.ts 的排序口径一致：高 → 中 → 低 */
+const SEVERITY_RANK: Record<QualityIssue['severity'], number> = { high: 0, medium: 1, low: 2 };
 
 /**
  * 在浏览器内执行一次工具调用。
@@ -179,24 +183,52 @@ export async function executeToolCall(
           : context.dataset;
 
       try {
-        const issues = await runChecksInWorker(target, {
-          enabled: checkIds,
-          ...(context.rangeRules && checkIds.includes('range-rules')
-            ? { rangeRules: context.rangeRules }
-            : {}),
-        });
+        // 类别同义有两条路：字面/结构在普通检查 Worker，语义在独立的 synonyms Worker。
+        // 检查页一直这么分工；AI 以前把 category-synonyms 塞进普通 Worker，导致语义
+        // 就绪时模型也看不到「硕士／研究生」这类问题，降级时又没有提示。
+        // 语义 Worker 若还在等模型，这个工具调用会等它给出 ready/degraded 再返回：
+        // 没准备完就交回 L1/L2，模型会在不知道的情况下把「没查」说成「没问题」。
+        const basicCheckIds = checkIds.filter((id) => id !== 'category-synonyms');
+        const wantsSynonyms = checkIds.includes('category-synonyms');
+        const [basicIssues, synonymOutcome] = await Promise.all([
+          basicCheckIds.length > 0
+            ? runChecksInWorker(target, {
+                enabled: basicCheckIds,
+                ...(context.rangeRules && basicCheckIds.includes('range-rules')
+                  ? { rangeRules: context.rangeRules }
+                  : {}),
+              })
+            : Promise.resolve([] as QualityIssue[]),
+          wantsSynonyms ? runSynonymCheckInWorker(target) : Promise.resolve(undefined),
+        ]);
+        const issues = [...basicIssues, ...(synonymOutcome?.issues ?? [])]
+          .sort((left, right) => SEVERITY_RANK[left.severity] - SEVERITY_RANK[right.severity]);
         // 过一层白名单：core 为了让界面能展示证据，会在统计量里带上原始取值
-        return { ok: true, output: { count: issues.length, issues: issues.map((issue) => {
-          const columnNumber = issue.evidence.statistics.columnNumber;
-          const column = typeof columnNumber === 'number' && Number.isInteger(columnNumber)
-            ? target.columns[columnNumber - 1] : undefined;
-          const columnIndex = column ? context.dataset.columns.indexOf(column) : undefined;
-          return {
-            ...issueForModel(issue),
-            ...(context.evidence && issue.checkId !== DIAGNOSTIC_CHECK_ID
-              ? { evidenceId: context.evidence.recordCheck(issue, columnIndex) } : {}),
-          };
-        }) } };
+        return {
+          ok: true,
+          output: {
+            count: issues.length,
+            ...(synonymOutcome
+              ? { synonymCheck: {
+                  status: synonymOutcome.degraded ? 'degraded' : 'ready',
+                  ...(synonymOutcome.degradedReason
+                    ? { degradedReason: synonymOutcome.degradedReason } : {}),
+                  embeddedKeyCount: synonymOutcome.embeddedKeyCount,
+                } }
+              : {}),
+            issues: issues.map((issue) => {
+              const columnNumber = issue.evidence.statistics.columnNumber;
+              const column = typeof columnNumber === 'number' && Number.isInteger(columnNumber)
+                ? target.columns[columnNumber - 1] : undefined;
+              const columnIndex = column ? context.dataset.columns.indexOf(column) : undefined;
+              return {
+                ...issueForModel(issue),
+                ...(context.evidence && issue.checkId !== DIAGNOSTIC_CHECK_ID
+                  ? { evidenceId: context.evidence.recordCheck(issue, columnIndex) } : {}),
+              };
+            }),
+          },
+        };
       } catch (error) {
         // 检查跑在 Worker 里之后，它有了「可能失败」这条路径（脚本加载失败、结果残缺）。
         // 失败必须是**本工具调用的失败**，而不是让整个工具循环崩掉 —— 模型拿到这句
