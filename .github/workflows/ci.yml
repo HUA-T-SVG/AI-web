@@ -1,7 +1,7 @@
 name: CI
 
-# 交接文档 P0-1：push / PR 自动跑类型、单测与端到端，红即阻断合并。
-# 拆成两个 job 是为了让类型与单测先在 2 分钟内给结论，端到端单独跑。
+# 交接文档 P0-1：push / PR 自动跑类型、单测、端到端与构建，红即阻断合并。
+# 拆成三个 job 是为了让类型与单测先给结论，端到端与构建互不等待。
 on:
   push:
     branches: [main]
@@ -71,3 +71,29 @@ jobs:
             playwright-report/
           if-no-files-found: ignore
           retention-days: 7
+
+  build:
+    name: 构建
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # prebuild 会把端侧模型下载到 public/models/（约 25 MB，不入库）。
+      # 下载脚本失败不挡构建（站点会走浏览器降级路径）；缓存只省网络时间。
+      - uses: actions/cache@v4
+        with:
+          path: public/models
+          key: model-${{ runner.os }}-${{ hashFiles('scripts/fetch-model.mjs') }}
+          restore-keys: |
+            model-${{ runner.os }}-
+
+      - run: pnpm build
