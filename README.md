@@ -150,7 +150,7 @@ pnpm vitest run src/core/evaluate/l1Eval.test.ts        # L1 检查引擎准确�
 pnpm vitest run src/knowledge/retrievalEval.test.ts     # L3 检索质量
 pnpm vitest run src/core/evaluate/systemEval.test.ts    # L5 耗时与成本（约 60 秒）
 pnpm dev                                                # L4 要先起服务，另开一个终端：
-pnpm eval:agent                                         # L4 Agent 层（真调模型，约 4 分钟，费用 <¥2）
+pnpm eval:agent                                         # L4 Agent 层（真调模型，默认 1 轮 12 次对话，约 4 分钟，费用按 token 计）
 pnpm eval:rag                                           # 有无 RAG 配对（真调模型，14 例共 28 请求，不需要启动网页）
 pnpm sync:eval                                          # 把结论同步到 public/eval/（predev/prebuild 会自动跑）
 ```

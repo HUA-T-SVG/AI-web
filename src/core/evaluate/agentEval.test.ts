@@ -43,6 +43,8 @@ import { writeEvalSection, type EvalMetric } from '../../../scripts/evalEmit';
 const RUN_THIS_FILE = process.env.RUN_AGENT_EVAL === '1';
 const ENDPOINT = process.env.AGENT_ENDPOINT ?? 'http://localhost:3000/api/agent';
 const RUNS_PER_QUERY = Number(process.env.AGENT_EVAL_RUNS ?? 3);
+/** 回归轮数：默认 1；国赛前用 3 轮看同一配置下结果是否稳定。 */
+const REGRESSION_ROUNDS = Number(process.env.AGENT_EVAL_ROUNDS ?? 1);
 const DATASET_DIR = resolve(process.cwd(), 'knowledge/eval/dataset');
 const REPORT_DIR = resolve(process.cwd(), 'knowledge/reports');
 
@@ -101,6 +103,8 @@ interface RoundRecord {
 
 interface RunRecord {
   queryId: string;
+  /** 第几轮回归（AGENT_EVAL_ROUNDS），从 1 开始 */
+  round: number;
   runIndex: number;
   rounds: RoundRecord[];
   toolsCalled: string[];
@@ -182,7 +186,12 @@ async function post(messages: unknown[]): Promise<Chunk[]> {
 }
 
 /** 跑一次完整对话：发问 → 执行工具 → 回填 → 续跑，直到没有工具调用或达上限。 */
-async function runOnce(spec: QuerySpec, context: ToolContext, summaryBlock: string): Promise<RunRecord> {
+async function runOnce(
+  spec: QuerySpec,
+  context: ToolContext,
+  summaryBlock: string,
+  round: number,
+): Promise<RunRecord> {
   const messages: unknown[] = [
     {
       id: 'u1',
@@ -308,6 +317,7 @@ async function runOnce(spec: QuerySpec, context: ToolContext, summaryBlock: stri
 
   return {
     queryId: spec.id,
+    round,
     runIndex: 0,
     rounds,
     toolsCalled,
@@ -349,6 +359,9 @@ function checkPlanValidity(record: RunRecord, knownColumns: Set<string>): { chec
 
 describe.skipIf(!RUN_THIS_FILE)('L4 Agent 评测 · 真调模型', () => {
   it('跑完整评测并落盘原始记录', async () => {
+    if (!Number.isInteger(REGRESSION_ROUNDS) || REGRESSION_ROUNDS < 1 || REGRESSION_ROUNDS > 3) {
+      throw new Error('AGENT_EVAL_ROUNDS 必须为 1 至 3。');
+    }
     const dataset = loadDataset();
     const profile = profileDataset(dataset);
     const summary = buildDataSummary({ dataset, profile, fileName: 'messy-eval.csv' });
@@ -361,20 +374,28 @@ describe.skipIf(!RUN_THIS_FILE)('L4 Agent 评测 · 真调模型', () => {
     const knownColumns = new Set(dataset.columns.map((column) => column.name));
 
     const records: RunRecord[] = [];
-    for (const query of spec.queries) {
-      for (let runIndex = 1; runIndex <= RUNS_PER_QUERY; runIndex += 1) {
-        const record = await runOnce(query, context, summaryBlock);
-        record.runIndex = runIndex;
-        records.push(record);
-        const toolList = record.toolsCalled.join('→') || '（无）';
-        console.log(`  [${query.id} #${runIndex}] 轮次 ${record.rounds.length} · 工具 ${toolList} · 提交 ${record.issuesSubmitted} 条`);
+    for (let round = 1; round <= REGRESSION_ROUNDS; round += 1) {
+      for (const query of spec.queries) {
+        for (let runIndex = 1; runIndex <= RUNS_PER_QUERY; runIndex += 1) {
+          const record = await runOnce(query, context, summaryBlock, round);
+          record.runIndex = runIndex;
+          records.push(record);
+          const toolList = record.toolsCalled.join('→') || '（无）';
+          console.log(`  [第 ${round} 轮 ${query.id} #${runIndex}] 轮次 ${record.rounds.length} · 工具 ${toolList} · 提交 ${record.issuesSubmitted} 条`);
+        }
       }
     }
 
     // 原始记录落盘：只给结论数字的评测没法复查
     writeFileSync(
       resolve(REPORT_DIR, 'eval-agent.raw.json'),
-      JSON.stringify({ generatedAt: new Date().toISOString(), endpoint: ENDPOINT, runsPerQuery: RUNS_PER_QUERY, records }, null, 2) + '\n',
+      JSON.stringify({
+        generatedAt: new Date().toISOString(),
+        endpoint: ENDPOINT,
+        rounds: REGRESSION_ROUNDS,
+        runsPerQuery: RUNS_PER_QUERY,
+        records,
+      }, null, 2) + '\n',
       'utf8',
     );
 
@@ -407,7 +428,7 @@ describe.skipIf(!RUN_THIS_FILE)('L4 Agent 评测 · 真调模型', () => {
     const clarificationsTotal = records.reduce((sum, record) => sum + record.clarificationsAsked, 0);
     const clarificationRuns = records.filter((record) => record.clarificationsAsked > 0).length;
 
-    // 真实 token 用量（T2 之后 SSE 的 finish 会带 usage）。累加 12 次对话的每一轮。
+    // 真实 token 用量（T2 之后 SSE 的 finish 会带 usage）。累加所有对话的每一轮。
     const totalUsage = records.reduce(
       (sum, record) => ({
         inputTokens: sum.inputTokens + record.usage.inputTokens,
@@ -431,7 +452,7 @@ describe.skipIf(!RUN_THIS_FILE)('L4 Agent 评测 · 真调模型', () => {
     const averageCost = totalCost / totalRuns;
 
     const lines: string[] = [''];
-    lines.push(`调用 ${totalRuns} 次完整对话（每条查询 ${RUNS_PER_QUERY} 次）`);
+    lines.push(`调用 ${totalRuns} 次完整对话（${REGRESSION_ROUNDS} 轮 × 每条查询每轮 ${RUNS_PER_QUERY} 次）`);
     lines.push('');
     lines.push('| 指标 | 值 | 口径 |');
     lines.push('| --- | --- | --- |');
@@ -459,7 +480,7 @@ describe.skipIf(!RUN_THIS_FILE)('L4 Agent 评测 · 真调模型', () => {
     lines.push(
       totalUsage.inputTokens === 0 && totalUsage.outputTokens === 0 && roundsWithUsage === 0
         ? `| **真实 token 用量** | **未测到** | 供应商没有在流末尾返回 usage（${roundsTotal} 轮里 0 轮带数字）——不能把「没读到」写成「0 token」 |`
-        : `| **真实 token 用量**（12 次合计） | 输入 **${totalUsage.inputTokens}** / 输出 **${totalUsage.outputTokens}**（合计 ${totalUsage.totalTokens}） | 来自 SSE 的 finish 元数据；${roundsTotal} 轮里 **${roundsWithUsage} 轮真的报了 usage**（没报的按 0 累加，不能读成「不花钱」） |`,
+        : `| **真实 token 用量**（${totalRuns} 次合计） | 输入 **${totalUsage.inputTokens}** / 输出 **${totalUsage.outputTokens}**（合计 ${totalUsage.totalTokens}） | 来自 SSE 的 finish 元数据；${roundsTotal} 轮里 **${roundsWithUsage} 轮真的报了 usage**（没报的按 0 累加，不能读成「不花钱」） |`,
     );
     lines.push(
       totalUsage.inputTokens === 0 && totalUsage.outputTokens === 0 && roundsWithUsage === 0
@@ -541,14 +562,14 @@ describe.skipIf(!RUN_THIS_FILE)('L4 Agent 评测 · 真调模型', () => {
         rule: '模型主动调用 ask_clarification 的次数。L4 没有真实用户，按「跳过」回填 tool-result，因此不计入工具失败；真实回答路径由 E2E 覆盖',
       },
       {
-        name: '真实输入 token（12 次合计）',
+        name: `真实输入 token（${totalRuns} 次合计）`,
         value: roundsWithUsage === 0 ? undefined : totalUsage.inputTokens,
         text: roundsWithUsage === 0 ? '未测到（供应商未返回 usage）' : undefined,
         unit: 'token',
         rule: `来自 SSE 的 finish 元数据；${roundsTotal} 轮里 ${roundsWithUsage} 轮报了 usage，没报的按 0 累加`,
       },
       {
-        name: '真实输出 token（12 次合计）',
+        name: `真实输出 token（${totalRuns} 次合计）`,
         value: roundsWithUsage === 0 ? undefined : totalUsage.outputTokens,
         text: roundsWithUsage === 0 ? '未测到（供应商未返回 usage）' : undefined,
         unit: 'token',
@@ -565,7 +586,7 @@ describe.skipIf(!RUN_THIS_FILE)('L4 Agent 评测 · 真调模型', () => {
 
     writeEvalSection('agent', {
       title: 'L4 Agent 层',
-      description: `真调模型：${spec.queries.length} 条查询各跑 ${RUNS_PER_QUERY} 次完整对话。**这一层不进日常门禁**。`,
+      description: `真调模型：${spec.queries.length} 条查询 × 每轮 ${RUNS_PER_QUERY} 次 × ${REGRESSION_ROUNDS} 轮 = ${totalRuns} 次完整对话。**这一层不进日常门禁**。`,
       metrics: metricList,
       groups: perQuery.map((item) => ({
         name: item.query.id,
@@ -579,7 +600,7 @@ describe.skipIf(!RUN_THIS_FILE)('L4 Agent 评测 · 真调模型', () => {
           {
             name: '提交问题',
             text: item.issues.join(' / '),
-            rule: '同一条查询三次的产出应当接近；差异大 = 缺收敛判据',
+            rule: `每条查询 ${RUNS_PER_QUERY} 次 × ${REGRESSION_ROUNDS} 轮共 ${item.runs.length} 次的产出应当接近；差异大 = 缺收敛判据`,
           },
         ],
       })),
@@ -588,12 +609,12 @@ describe.skipIf(!RUN_THIS_FILE)('L4 Agent 评测 · 真调模型', () => {
       notCovered: [
         '成本是「按公开单价估算」而非平台账单：usage 是真的（SSE 的 message-metadata），单价是硬编码量级',
         '计划合理性无法自动评，只做了结构化检查（格式与引用是否成立）',
-        '样本量 3 次不足以谈分布，只能说「不稳定」，不能给方差',
+        `样本量 ${RUNS_PER_QUERY} 次 × ${REGRESSION_ROUNDS} 轮 = ${RUNS_PER_QUERY * REGRESSION_ROUNDS} 次/查询仍不足以谈分布，只能说「不稳定」，不能给方差`,
         '工具结果的质量属于 L1；追问在 L4 中模拟为「跳过」（真实回答路径由 E2E 覆盖）；并发与限流未覆盖',
         'submit_issue 的「最多 8 条」已由执行器强制（2026-11-01）：第 9 条返回可读错误并引导收尾',
       ],
     });
 
-    expect(records.length).toBe(spec.queries.length * RUNS_PER_QUERY);
-  }, 900_000);
+    expect(records.length).toBe(spec.queries.length * RUNS_PER_QUERY * REGRESSION_ROUNDS);
+  }, 2_700_000);
 });
