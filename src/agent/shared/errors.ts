@@ -38,6 +38,20 @@ export function normalizeLlmError(error: unknown): LlmErrorInfo {
   }
 
   if (
+    text.includes('llm_api_key') ||
+    text.includes('llm_base_url') ||
+    text.includes('llm_model') ||
+    text.includes('先配置大模型接口')
+  ) {
+    return {
+      title: '大模型接口未配置',
+      detail:
+        '请在项目根目录的 .env.local 补齐 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL，然后重启开发服务器。重试不会解决配置缺失。',
+      retryable: false,
+    };
+  }
+
+  if (
     text.includes('402') ||
     text.includes('insufficient') ||
     text.includes('balance') ||
@@ -82,10 +96,22 @@ export function normalizeLlmError(error: unknown): LlmErrorInfo {
   }
 
   if (
-    text.includes('fetch failed') ||
-    text.includes('econnreset') ||
     text.includes('timeout') ||
     text.includes('etimedout') ||
+    text.includes('aborterror') ||
+    text.includes('aborted')
+  ) {
+    return {
+      title: '请求超时',
+      detail: '模型服务响应太慢或连接被中断。等一会儿再试；若一直超时，检查网络或换一个更稳的接口地址。',
+      retryable: true,
+    };
+  }
+
+  if (
+    text.includes('fetch failed') ||
+    text.includes('failed to fetch') ||
+    text.includes('econnreset') ||
     text.includes('socket')
   ) {
     return {

@@ -140,7 +140,7 @@ describe('L1 评测 · 真实评测集', () => {
 
     writeEvalSection('l1', {
       title: 'L1 检查引擎',
-      description: '8 项确定性检查的准确率。评测集是注入已知缺陷的 1002 行 × 12 列数据。',
+      description: '8 项确定性检查的准确率。评测集是注入已知缺陷的 1003 行 × 12 列数据。',
       metrics,
       groups: Object.entries(score.byCheck)
         .sort(([left], [right]) => (left < right ? -1 : 1))

@@ -5,7 +5,7 @@
     "前提": "需要 pnpm dev 已在 3000 端口运行，且 .env.local 里配好 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL",
     "费用": "约 4 条查询 × 3 次 × 2–5 轮 = 30–60 次模型调用，按实测单次约 ¥0.02 估算，总费用在 ¥1 以内"
   },
-  "数据集": "knowledge/eval/dataset/messy-eval.csv（1002 行 × 12 列，含已知缺陷）",
+  "数据集": "knowledge/eval/dataset/messy-eval.csv（1003 行 × 12 列，含已知缺陷）",
   "queries": [
     {
       "id": "defects",

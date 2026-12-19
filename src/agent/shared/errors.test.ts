@@ -51,6 +51,26 @@ describe('大模型错误归一化', () => {
     expect(normalizeLlmError(new Error('request timeout')).retryable).toBe(true);
   });
 
+  it('服务端缺 LLM 配置时说明缺哪些变量，且不标记为可重试', () => {
+    const result = normalizeLlmError(
+      new Error(
+        '{"error":"AI 分析需要先配置大模型接口，当前缺少：LLM_API_KEY。请在项目根目录的 .env.local 里补齐，然后重启开发服务器。"}',
+      ),
+    );
+
+    expect(result.title).toContain('未配置');
+    expect(result.detail).toContain('LLM_API_KEY');
+    expect(result.detail).toContain('.env.local');
+    expect(result.retryable).toBe(false);
+  });
+
+  it('浏览器 fetch 失败与操作中断分别给出可读的网络/超时提示', () => {
+    expect(normalizeLlmError(new Error('Failed to fetch')).title).toContain('连接模型服务失败');
+    expect(normalizeLlmError(new Error('The operation was aborted due to timeout')).title).toBe(
+      '请求超时',
+    );
+  });
+
   it('模型名写错时指出是配置问题', () => {
     const result = normalizeLlmError(new Error('404 model not found'));
 

@@ -63,6 +63,41 @@
       "why": "实验数据的量程越界与批次字段不一致，两条都该被召回"
     },
     {
+      "query": "反向题 题号 计分键 端点 量表版本",
+      "columns": ["题号"],
+      "category": "学科专属",
+      "expected": ["psychology-item-direction-key"],
+      "why": "心理量表的方向键与题号必须按版本核对，是心理学专属口径"
+    },
+    {
+      "query": "量表版本 缺题 最少作答数 T分数 评分手册",
+      "columns": ["量表版本"],
+      "category": "学科专属",
+      "expected": ["psychology-scale-missing-score"],
+      "why": "缺题能否评分由量表手册决定，不能套用统一规则"
+    },
+    {
+      "query": "内部一致性 Cronbach alpha 分量表 维度 效度",
+      "columns": ["题项"],
+      "category": "学科专属",
+      "expected": ["psychology-alpha-not-dimensionality"],
+      "why": "alpha 高不替代维度与效度检查，是心理学量表的专属陷阱"
+    },
+    {
+      "query": "语言版本 跨群体 均值比较 测量不变性",
+      "columns": ["语言版本"],
+      "category": "学科专属",
+      "expected": ["psychology-language-group-comparability"],
+      "why": "同名量表跨语言/群体比较需要测量可比性证据"
+    },
+    {
+      "query": "连续同选项 作答质量 答题时长 注意力题",
+      "columns": ["答题时长"],
+      "category": "学科专属",
+      "expected": ["psychology-straightlining-review"],
+      "why": "连续同选只是低投入作答的线索，不能自动删人"
+    },
+    {
       "query": "单位 mg g 剂量 500 1000",
       "columns": ["剂量"],
       "category": "通用",

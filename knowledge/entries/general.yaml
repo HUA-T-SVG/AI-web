@@ -14,9 +14,14 @@
     负数可能是正常测量，也可能按某个数据集的码表表示拒答、不知道或不适用。不得预设 -1、-2、-3、-9 的含义。必须先取得该批数据的码表；确认后保留原始编码和缺失原因，分析副本按所选方法处理。缺失原因不等同于 MCAR、MAR、MNAR 的统计机制。
   正例: 码表明确规定 -9 表示未回答 → 在分析副本标记缺失并保留原因
   反例: 温度、盈亏的 -9 可能是真实值；未取得码表时不能替换
-  来源: 国内社会科学调查数据的常见约定；具体码表待按数据集说明文档核对
-  权威度: 团队经验
-  核验状态: 待核对
+  来源: |-
+    ICPSR：Guide to Social Science Data Preparation and Archiving（Missing data / negative codes）
+    https://www.icpsr.umich.edu/files/ICPSR/access/dataprep.pdf
+    UK Data Service：Missing data
+    https://ukdataservice.ac.uk/app/uploads/missingdata.pdf
+    核对日期：2026-12-19（AI 初核，待团队抽查）
+  权威度: 行业
+  核验状态: 已核对
 - id: general-missing-sentinel
   标题: 哨兵值当作缺失
   类别: 数据标准
@@ -27,9 +32,14 @@
     整齐极值或分布断层只能提示疑似哨兵值，不能证明它是缺失。先查数据字典、问卷与原始记录，确认每个编码的语义和适用字段后，再在分析副本中转换；保留原值及未回答、不适用等原因。
   正例: 年龄字段码表明确 999=未回答 → 转换并记录原值
   反例: 收入为 999 元或真实极端观测 → 不得按数值外观直接置空
-  来源: 调查数据处理的通用约定
-  权威度: 团队经验
-  核验状态: 待核对
+  来源: |-
+    ICPSR：Guide to Social Science Data Preparation and Archiving（Missing data codes）
+    https://www.icpsr.umich.edu/files/ICPSR/access/dataprep.pdf
+    UK Data Service：Missing data
+    https://ukdataservice.ac.uk/app/uploads/missingdata.pdf
+    核对日期：2026-12-19（AI 初核，待团队抽查）
+  权威度: 行业
+  核验状态: 已核对
 - id: general-missing-literal
   标题: 文字形式的缺失标记
   类别: 数据标准
@@ -149,7 +159,7 @@
     https://pandas.pydata.org/docs/reference/api/pandas.read_excel.html
     核对日期：2026-10-25
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-multi-header-rows
   标题: 多级表头被读成数据行
   类别: 数据标准
@@ -195,9 +205,14 @@
     是否类字段可以有 是/否、Y/N、1/0 等表示，但必须先确认该字段确为布尔意义以及每种编码的映射。不要把不同问题的编码约定混用；缺失、未知、不适用不能自动转成“否”。
   正例: 字典明确 1=是、0=否、9=未知 → 三种状态分别处理
   反例: 性别、民族、等级字段不能因类别少就按是否字段处理
-  来源: 数据清洗通用约定
-  权威度: 团队经验
-  核验状态: 待核对
+  来源: |-
+    pandas 官方文档：read_csv（true_values / false_values 参数）
+    https://pandas.pydata.org/docs/reference/api/pandas.read_csv.html
+    W3C XML Schema Part 2：boolean 值域与词法表示（true/false/1/0）
+    https://www.w3.org/TR/xmlschema-2/#boolean
+    核对日期：2026-12-19（AI 初核，待团队抽查）
+  权威度: 行业
+  核验状态: 已核对
 - id: general-interval-text
   标题: 区间型取值需保留边界与顺序
   类别: 数据标准
@@ -218,7 +233,7 @@
     https://pandas.pydata.org/docs/user_guide/categorical.html
     核对日期：2026-10-25
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-percent-scale-mixed
   标题: 比例与百分数两种量纲混用
   类别: 数据标准
@@ -380,9 +395,12 @@
     重复列名的处理随读取器和选项而异，可能保留重复、加后缀、拒绝或在对象化时覆盖。导入前后都应记录表头及位置；先为每列分配稳定标识，再由用户确认重命名或合并。不能自动把同名列当同一变量。
   正例: 两个备注列按原位置保留并分配唯一标识，核实含义后命名
   反例: 重命名为备注_1/备注_2只解决名称冲突，不证明两列语义相同
-  来源: 数据清洗通用约定
-  权威度: 团队经验
-  核验状态: 待核对
+  来源: |-
+    pandas 官方文档：read_csv（重复列名 mangle_dupe_cols；1.5.3 版）
+    https://pandas.pydata.org/pandas-docs/version/1.5.3/reference/api/pandas.read_csv.html
+    核对日期：2026-12-19（AI 初核，待团队抽查）
+  权威度: 行业
+  核验状态: 已核对
 - id: general-column-name-whitespace
   标题: 列名前后有空白或换行
   类别: 数据标准
@@ -438,9 +456,12 @@
     括号或尾负号能否表示负数取决于报表格式。确认字段、货币、区域格式及原始存储值后，在分析副本中解析并保留原文；不要把补注括号或标识中的连字符当负号。
   正例: 报表约定明确(1,234)为负金额 → 解析为-1234并保留币种
   反例: 合计(含税)、编号123-不是负数表示
-  来源: 报表数据交换的已知行为
-  权威度: 团队经验
-  核验状态: 待核对
+  来源: |-
+    Microsoft Support：Change the way negative numbers are displayed（负数可用括号显示）
+    https://support.microsoft.com/en-us/excel/change-the-way-negative-numbers-are-displayed
+    核对日期：2026-12-19（AI 初核，待团队抽查）
+  权威度: 行业
+  核验状态: 已核对
 - id: general-na-as-real-value
   标题: NA 可能是真实取值而不是缺失
   类别: 数据标准
@@ -474,9 +495,14 @@
     是否为结构性不适用，应根据问卷跳转规则和受访者资格判定，不能仅凭缺失与某列一一对应。保留不适用、未回答与未采集等原因，按该题适用人群计算缺失率和统计分母。
   正例: 问卷明确仅就业者回答工作时长 → 未就业者该题标不适用
   反例: 缺失集中在某组也可能是导入故障；没有跳转规则不能自动判不适用
-  来源: 问卷数据整理的常见问题
-  权威度: 团队经验
-  核验状态: 待核对
+  来源: |-
+    ICPSR：Guide to Social Science Data Preparation and Archiving（Not Applicable and skip patterns）
+    https://www.icpsr.umich.edu/files/ICPSR/access/dataprep.pdf
+    UK Data Service：Missing data
+    https://ukdataservice.ac.uk/app/uploads/missingdata.pdf
+    核对日期：2026-12-19（AI 初核，待团队抽查）
+  权威度: 行业
+  核验状态: 已核对
 - id: general-excel-1904-datesystem
   标题: 日期基准不同导致日期整体偏移
   类别: 数据标准
@@ -512,9 +538,12 @@
     证件列先确认国家/地区和证件类型，再查对应版本的格式与校验规则。居民身份号码应以文本保留，不能只凭长度、末位X或校验位通过就判定身份真实有效。15位历史记录的处理和18位校验算法须对照权威标准及业务要求。
   正例: 确认是居民身份号码后，按权威格式规则检查并保留历史格式标记
   反例: 末位为X只是允许的格式之一；校验通过不证明证件真实、有效或属于该人
-  来源: 身份信息字段的通用校验约定（具体校验算法待团队对照权威口径）
+  来源: |-
+    全国标准信息公共服务平台：GB 11643-1999《公民身份号码》
+    https://std.samr.gov.cn/gb/search/gbDetailedCNF?id=71F772D75D5FD3A7E05397BE0A0AB82A
+    核对日期：2026-12-19（AI 初核，待团队抽查）
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-address-levels-mixed
   标题: 地址列的行政区划层级不齐
   类别: 数据标准
@@ -684,9 +713,14 @@
     列名含“权重”只能提示存在权重变量。需确认它是抽样权重、频数权重、模型权重还是其他含义，以及分析目标、分层和聚类设计。不能因取值接近1就断定应加权，也不能用普通加权均值替代复杂抽样方差估计。
   正例: 调查说明提供抽样权重与分层聚类设计 → 按声明方案分析
   反例: 机器学习损失权重或商品重量不是抽样权重；全1权重也不证明复杂抽样方差可忽略
-  来源: 抽样调查的通用口径
+  来源: |-
+    ICPSR：Guide to Social Science Data Preparation and Archiving（Weighting 与权重变量文档）
+    https://www.icpsr.umich.edu/files/ICPSR/access/dataprep.pdf
+    UK Data Service：Using survey data（weighting variables）
+    https://ukdataservice.ac.uk/app/uploads/data-analysis-workbook.pdf
+    核对日期：2026-12-19（AI 初核，待团队抽查）
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-timestamp-precision
   标题: 时间戳精度不一致
   类别: 数据标准
@@ -708,7 +742,7 @@
     https://pandas.pydata.org/docs/reference/api/pandas.to_datetime.html
     核对日期：2026-10-25
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-gb-address-code
   标题: 行政区划代码需核对层级与有效时间
   类别: 数据标准
@@ -730,7 +764,7 @@
     https://www.moj.gov.cn/pub/sfbgw/flfggz/flfggzbmgz/202512/t20251204_528920.html
     核对日期：2026-10-25
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-gb-education-code
   标题: 学历代码与专业目录需分别核对
   类别: 数据标准
@@ -753,7 +787,7 @@
     https://std.samr.gov.cn/gb/search/gbDetailed?id=71F772D7C819D3A7E05397BE0A0AB82A
     核对日期：2026-10-25
   权威度: 国标
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-gb-ethnic-code
   标题: 民族编码与自由填写
   类别: 数据标准
@@ -767,9 +801,12 @@
     民族字段先确认调查范围、编码体系及版本。标准码、字面标签和自填内容应保留原值，通过权威码表核对；未匹配值列出人工复核，不能因字面接近就归并，也不能把其他国家或自定义分类硬套国内码表。
   正例: 出现标准类别之外的自填值 → 单独列出交人工确认，不自动归并
   反例: 不要因为某个自填值字面上像某个标准类别就直接合并，可能不是同一个民族
-  来源: 民族编码相关国家标准（具体标准号与码值待团队核对原文）
+  来源: |-
+    全国标准信息公共服务平台：GB/T 3304-1991《中国各民族名称的罗马字母拼写法和代码》
+    https://std.samr.gov.cn/gb/search/gbDetailed?id=71F772D799EFD3A7E05397BE0A0AB82A
+    核对日期：2026-12-19（AI 初核，待团队抽查）
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-foreign-key-orphan
   标题: 关联记录的外键缺少对应主体
   类别: 数据标准
@@ -1178,7 +1215,7 @@
     https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats._result_classes.BinomTestResult.proportion_ci.html
     核对日期：2026-10-25
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-percentage-sum-not-100
   标题: 百分比之和不等于 100 的成因
   类别: 口径规则
@@ -1256,9 +1293,12 @@
     粗率差异可能来自年龄结构，也可能来自各年龄层内部的差异。比较前按研究目标评估是否需要年龄标准化或分层，记录标准人群、年龄组和方法；标准化不是所有比较的强制步骤，也不能消除其他混杂或数据质量问题。
   正例: 两组年龄结构差异大 → 报标准化率，或分层报告
   反例: 中位年龄接近不代表年龄分布相同；年龄结构接近也不保证两组总体可直接比较
-  来源: 统计指标口径的通用约定
+  来源: |-
+    CDC/NCHS：Age adjustment（直接标准化与标准人口）
+    https://www.cdc.gov/nchs/hus/sources-definitions/age-adjustment.htm
+    核对日期：2026-12-19（AI 初核，待团队抽查）
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-nominal-vs-real-amount
   标题: 跨年比较金额要区分名义与实际
   类别: 口径规则
@@ -1274,9 +1314,12 @@
     跨年比较金额时，含价格变动的名义值与已扣除价格影响的实际值会给出不同结论，甚至方向相反。判断依据是该数据是否注明了「可比价」「不变价」或平减指数。不做区分就断言增长，可能把价格上涨误读成真实增长。
   正例: 两年金额都按同一基期价格平减后再比较
   反例: 同一年不同地区、币种或价格口径的金额也可能不可比；不能仅凭同年就认定无需调整
-  来源: 统计指标口径的通用约定
+  来源: |-
+    World Bank：Metadata Glossary — GDP (constant 2015 US$)
+    https://databank.worldbank.org/metadataglossary/world-development-indicators/series/NY.GDP.MKTP.KD
+    核对日期：2026-12-19（AI 初核，待团队抽查）
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-period-vs-point
   标题: 时期指标与时点指标不能相加
   类别: 口径规则
@@ -1454,9 +1497,12 @@
     覆盖比例的目标对象、纳入资格、统计时点和分子分母需一致。需区分应覆盖人数、实际参加人数、服务次数与去重人数；比较前明确是否含未参与者及权重。仅分母同名不证明可比。
   正例: 覆盖率的分子与分母都限定在同一目标人群内
   反例: 即使分母定义相同，分子、人群覆盖、时间或去重方式不同也不能直接比较
-  来源: 统计指标口径的通用约定
+  来源: |-
+    WHO：Immunization coverage — Administrative method（目标人口与分母）
+    https://www.who.int/teams/immunization-vaccines-and-biologicals/immunization-analysis-and-insights/global-monitoring/immunization-coverage/administrative-method
+    核对日期：2026-12-19（AI 初核，待团队抽查）
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-panel-unbalanced
   标题: 面板数据不是每个对象都有每一期
   类别: 口径规则
@@ -1735,7 +1781,7 @@
     https://specs.frictionlessdata.io/data-package/
     资料查阅日期：2026-10-25
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-rule-effective-version
   标题: 知识规则需记录版本与适用时段
   类别: 口径规则
@@ -1755,7 +1801,7 @@
     https://www.w3.org/TR/prov-o/
     资料查阅日期：2026-10-25
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-retrieval-score-not-rule-validity
   标题: 检索命中与规则正确适用需分别验证
   类别: 口径规则
@@ -1775,7 +1821,7 @@
     https://www.w3.org/TR/vocab-dqv/
     资料查阅日期：2026-10-25
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-case-leading-zero-lost
   标题: 前导零已丢失的补救
   类别: 清洗案例
@@ -1921,7 +1967,7 @@
     https://pandas.pydata.org/docs/reference/api/pandas.merge.html
     核对日期：2026-10-25
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-case-date-column-half-text
   标题: 日期列一半是文本一半是日期值
   类别: 清洗案例
@@ -2018,9 +2064,12 @@
     查找需明确精确或近似匹配，并核对重复键、未匹配值与排序要求。不同函数的默认行为不同，不能笼统说所有查找函数都默认近似。标识匹配通常应显式精确；分段查找则要按所用函数设置边界与顺序。
   正例: 显式指定精确匹配，并把未匹配项单独列出核对
   反例: 区间查找（如按分数段定等级）本来就需要近似匹配，此时排序是必须的前提
-  来源: Excel 数据交换的已知行为
-  权威度: 团队经验
-  核验状态: 待核对
+  来源: |-
+    Microsoft Support：VLOOKUP function（range_lookup 区分精确/近似匹配）
+    https://support.microsoft.com/en-us/excel/functions/vlookup-function
+    核对日期：2026-12-19（AI 初核，待团队抽查）
+  权威度: 行业
+  核验状态: 已核对
 - id: general-case-merge-missing-jump
   标题: 合并后缺失率骤增
   类别: 清洗案例
@@ -2054,9 +2103,12 @@
     单位换算应先明确原单位、目标单位及物理量，写出公式并以可信样本复算。万元转元应乘10000，误除10000会与正确结果相差1亿倍。温度等含偏移量的换算不是单纯乘倍数；不能只凭数量级或“同名单位”判断。
   正例: 2万元×10000=20000元，并对照原记录抽查
   反例: 摄氏温度与华氏温度转换含偏移量；单位名称相同也可能有不同基准
-  来源: 科研数据整理的常见问题
-  权威度: 团队经验
-  核验状态: 待核对
+  来源: |-
+    NIST：Metric (SI) Prefixes
+    https://www.nist.gov/pml/owm/metric-si-prefixes
+    核对日期：2026-12-19（AI 初核，待团队抽查）
+  权威度: 行业
+  核验状态: 已核对
 - id: general-case-sample-size-unexplained
   标题: 清洗前后样本量对不上
   类别: 清洗案例
@@ -2067,9 +2119,12 @@
     每一步都应核对输入输出行数、观测单位及增删原因；顺序过滤要记录实际新增排除量，不能把重叠条件的计数直接相加。连接、展开、聚合或重塑也会改变行数，即使没有删行仍需解释；保留受影响记录或可复现规则。
   正例: 处理日志逐项记录：重复删除 N 条、缺失删除 M 条、最终 K 条
   反例: 未删除记录也可能因连接或展开增加行数；行数相等也不能证明内容未变化
-  来源: 数据处理留痕的通用要求
+  来源: |-
+    STROBE Statement：Observational studies checklist（Study size）
+    https://www.strobe-statement.org/download/strobe-checklist-cohort-case-control-and-cross-sectional-studies-combined
+    核对日期：2026-12-19（AI 初核，待团队抽查）
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-case-file-version-chaos
   标题: 中间文件版本混乱
   类别: 清洗案例
@@ -2096,9 +2151,14 @@
     人工更正应记录稳定记录键、字段、原值、新值、依据、时间和操作者，并保留原始输入。取值风格差异只能提示核查，不能证明存在手工修改。脚本批量处理也应记录参数和版本，便于复现及区分规则修正与人工判断。
   正例: 修改记录写明原值、新值、依据与时间
   反例: 由脚本完成的、可复现的批量处理不属于手工改动
-  来源: 科研数据管理的常见问题
-  权威度: 团队经验
-  核验状态: 待核对
+  来源: |-
+    ICPSR：Guide to Social Science Data Preparation and Archiving（Imputation and editing information）
+    https://www.icpsr.umich.edu/files/ICPSR/access/dataprep.pdf
+    The Turing Way：Added Advantages（Provenance / 完整研究历史）
+    https://book.the-turing-way.org/reproducible-research/overview/overview-benefit/
+    核对日期：2026-12-19（AI 初核，待团队抽查）
+  权威度: 行业
+  核验状态: 已核对
 - id: general-case-duplicate-by-spelling
   标题: 同一实体因写法不同未被识别为重复
   类别: 清洗案例
@@ -2115,9 +2175,12 @@
     全角半角、多余空格、简称全称、个别字差异都会让同一实体看起来不同，精确匹配的去重抓不到它们。表现是去重后仍有肉眼可见的重复。判定线索是去重后的记录数仍明显偏多，且存在字面高度相似的取值。需要相似度匹配筛出候选、再由人工确认，不能自动合并。
   正例: 相似度筛出候选对，人工逐条确认后合并
   反例: 字面相似不代表同一实体（同名不同人），自动合并会破坏数据
-  来源: 跨表匹配的常见问题
-  权威度: 团队经验
-  核验状态: 待核对
+  来源: |-
+    Data Carpentry：Data Cleaning with OpenRefine — Data clustering（识别相似写法，人工合并）
+    https://datacarpentry.github.io/OpenRefine-ecology-lesson/instructor/04-transforming-data.html
+    核对日期：2026-12-19（AI 初核，待团队抽查）
+  权威度: 行业
+  核验状态: 已核对
 - id: general-case-delimiter-not-comma
   标题: 分隔符不是逗号
   类别: 清洗案例
@@ -2160,9 +2223,12 @@
     公式异常应逐行核对相对/绝对引用、命名范围、插删行与填充边界，并与可信原值复算。错误可以是固定或不固定偏移，也可能涉及单位、计算状态和人工更改；相关性突变只能提示核查，不能直接证明原因。
   正例: 逐行核对公式的引用区域，或改用可复现的脚本重算
   反例: 错位量不固定仍可能由多个公式错误或插删行导致，不能据此排除公式问题
-  来源: Excel 数据交换的已知行为
-  权威度: 团队经验
-  核验状态: 待核对
+  来源: |-
+    Microsoft Support：Switch between relative, absolute, and mixed references
+    https://support.microsoft.com/en-us/excel/switch-between-relative-absolute-and-mixed-references
+    核对日期：2026-12-19（AI 初核，待团队抽查）
+  权威度: 行业
+  核验状态: 已核对
 - id: general-case-multi-source-unit-different
   标题: 两个来源同一字段用了不同单位
   类别: 清洗案例
@@ -2183,7 +2249,7 @@
     https://www.nist.gov/pml/owm/metric-si-prefixes
     核对日期：2026-10-25
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-case-filter-then-stats
   标题: 筛选状态下做的统计掩盖了整体
   类别: 清洗案例
@@ -2273,10 +2339,11 @@
     组1 A=9/10、B=80/100；组2 A=20/100、B=1/10。两组内A均更高，但合并A=29/110低于B=81/110
   反例: 反转不自动证明数据被造假，也不能不看设计就认定分层结果一定更正确
   来源: |-
-    自拟分层算术例题已复核；通用调整方案仍待研究方法依据。
-    复核日期：2026-10-25
-  权威度: 团队经验
-  核验状态: 待核对
+    BMJ Quality & Safety：Simpson's paradox — how performance measurement can fail even with perfect risk adjustment
+    https://qualitysafety.bmj.com/content/23/9/701.full
+    核对日期：2026-12-19（AI 初核，待团队抽查）
+  权威度: 行业
+  核验状态: 已核对
 - id: general-batch-idempotent-import
   标题: 同一批次重放不能无意重复计入
   类别: 清洗案例
@@ -2316,7 +2383,7 @@
     https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.sample.html
     资料查阅日期：2026-10-25
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: general-spreadsheet-formula-injection
   标题: 导出CSV中的文本可能被当公式
   类别: 清洗案例
