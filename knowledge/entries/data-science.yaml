@@ -39,9 +39,12 @@
     二分类结果需显式记录类别标签和正类定义，0/1的含义以任务说明为准。模型分数还需对应到具体类别；多分类也应声明每个类别与概率列的对应，采用一对其余时仍需定义目标正类。
   正例: 明确声明该列 1 表示「发生违约」
   反例: 多分类并非不需要方向说明；不能因类别超过两个就忽略标签与分数对应
-  来源: 数据清洗通用约定
-  权威度: 团队经验
-  核验状态: 待核对
+  来源: |-
+    scikit-learn：LabelEncoder（目标标签与类别映射）
+    https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.LabelEncoder.html
+    核对日期：2026-12-19（AI 初核，待团队抽查）
+  权威度: 行业
+  核验状态: 已核对
 - id: ds-student-status-timeline
   标题: 学籍状态是时间序列而非单一取值
   类别: 数据标准
@@ -236,7 +239,7 @@
     https://docs.python.org/3/library/decimal.html
     核对日期：2026-10-25
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: ds-group-aware-evaluation-split
   标题: 同一主体的重复记录需按评估目标划分
   类别: 口径规则
@@ -333,9 +336,12 @@
     分区读取需依据存储系统的分区元数据、清单或一致快照，并核对预期时间覆盖。路径格式不一致可能导致漏读，但路径一致也不能保证数据完整；直接枚举也可能受权限、延迟或并发写入影响。保留读取清单及版本，报告缺失分区。
   正例: 先列出实际分区名，再按清单读取
   反例: 分区名格式统一不代表按模板拼路径一定可靠，还需验证分区存在、权限及读取快照
-  来源: 大数据工程实践的常见问题
+  来源: |-
+    Apache Spark Documentation：Parquet Files / Partition Discovery
+    https://spark.apache.org/docs/latest/sql-data-sources-parquet.html
+    核对日期：2026-12-19（AI 初核，待团队抽查）
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: ds-case-row-order-not-guaranteed
   标题: 分布式处理的输出顺序不保证
   类别: 清洗案例
@@ -346,9 +352,12 @@
     输出顺序是否稳定取决于数据源和操作，不能用单机/单线程作保证。按位置对齐前应建立稳定且唯一的观测键；显式排序还需处理并列次级键。跨表优先按正确键连接，保留无法唯一对齐的记录。
   正例: 显式按稳定键排序，或用键连接而不是按位置对齐
   反例: 单机处理中集合、数据库查询或无次级键排序也可能无稳定顺序，不能自动按位置对齐
-  来源: 大数据工程实践的常见问题
+  来源: |-
+    Apache Spark 4.2.1 API Docs：Dataset.repartitionByRange（各分区内不保证排序）
+    https://spark.apache.org/docs/4.2.1/api/java/org/apache/spark/sql/Dataset.html
+    核对日期：2026-12-19（AI 初核，待团队抽查）
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: ds-case-convenience-sampling
   标题: 便利抽样造成的选择偏差
   类别: 清洗案例
@@ -382,7 +391,7 @@
     https://pandas.pydata.org/docs/reference/api/pandas.to_datetime.html
     核对日期：2026-10-25
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: ds-case-nested-null-forms
   标题: 嵌套结构里的空值形态不一
   类别: 清洗案例
@@ -394,9 +403,12 @@
   正例: 区分「字段不存在」与「值为空」两种情况
   反例: |-
     扁平表也可能同时出现空字符串、NULL、NA、未知和不适用，不能说缺失只有空白一种
-  来源: 半结构化数据处理的常见问题
+  来源: |-
+    IETF RFC 8259：JSON 数据交换格式（null 是独立字面量）
+    https://www.rfc-editor.org/rfc/rfc8259
+    核对日期：2026-12-19（AI 初核，待团队抽查）
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: ds-case-upstream-schema-change
   标题: 上游改结构导致下游静默错位
   类别: 清洗案例
@@ -407,9 +419,12 @@
     上游变化不仅包括列的位置，还包括同名字段的类型、单位和含义。按列名读取能减少位置错位，但不能检测所有语义变化。需保存并比较字段契约，检查新增、缺失、重名、类型与单位，并明确版本迁移及异常处理。
   正例: 按列名取数，缺列时显式报错
   反例: 即使列名和列序未变，单位从元改为万元仍会静默改变含义
-  来源: 数据管道的常见问题
+  来源: |-
+    Apache Avro 1.11.0 Specification：Schema Resolution
+    https://avro.apache.org/docs/1.11.0/spec.html
+    核对日期：2026-12-19（AI 初核，待团队抽查）
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: ds-case-course-code-revision
   标题: 课程号跨年改版导致同名不同号
   类别: 清洗案例
@@ -444,9 +459,12 @@
     边界堆积可提示饱和、量程截断或检出限问题，也可能是真实值或舍入。需查设备手册、校准、状态码和实验记录，保留小于/大于限值等标志。只有证据表明测量无效才标无效；删失观测不等同于缺失，不能机械删除或置空。
   正例: 设备日志确认超上限 → 保留“>上限”及限值，按研究方案处理删失
   反例: 测量在量程中段不能完全排除检出限、校准或其他测量问题
-  来源: 测量学与统计的通用口径
+  来源: |-
+    NIST：ASTM E2677 Limit of Detection — Definitions and Descriptions
+    https://www-s.nist.gov/loda/lod_definitions.htm
+    核对日期：2026-12-19（AI 初核，待团队抽查）
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: ds-case-repeat-measurement-id
   标题: 重复测量的编号与批次丢失
   类别: 清洗案例

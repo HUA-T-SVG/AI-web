@@ -40,11 +40,11 @@
   正例: 自拟出生2010-10-01、基准2020-09-01 → 周岁9，不是10
   反例: 入学资格截止日与人口统计基准日可能不同，不能混用
   来源: |-
-    Python官方文档：datetime（日期表示与比较，不规定入学年龄口径）
-    https://docs.python.org/3/library/datetime.html
-    资料查阅日期：2026-10-25
+    UNESCO Institute for Statistics：UIS Glossary — Education Metadata（年龄参考日期）
+    https://www.uis.unesco.org/sites/default/files/medias/fichiers/2026/05/UIS_Glossary_Education%20Metadata_0.pdf
+    核对日期：2026-12-19（AI 初核，待团队抽查）
   权威度: 行业
-  核验状态: 待核对
+  核验状态: 已核对
 - id: education-cohort-denominator
   标题: 毕业或留存指标需固定队列与观察期
   类别: 口径规则

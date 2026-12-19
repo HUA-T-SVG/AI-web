@@ -1,6 +1,6 @@
 {
   "title": "L3 领域规则检索",
-  "description": "在真实索引（178 条）上跑 21 条查询（8 条学科专属 + 11 条通用 + 2 条边界）算命中率与 MRR。",
+  "description": "在真实索引（178 条）上跑 26 条查询（13 条学科专属 + 11 条通用 + 2 条边界）算命中率与 MRR。",
   "metrics": [
     {
       "name": "Hit@5",
@@ -10,13 +10,13 @@
     },
     {
       "name": "MRR",
-      "value": 0.9122807017543861,
+      "value": 0.9305555555555557,
       "rule": "保证答案不是永远排第五，要求 ≥0.7",
       "passed": true
     },
     {
       "name": "Hit@1",
-      "value": 0.8421052631578947,
+      "value": 0.875,
       "rule": "没有达标线，仅作参照；它反映排到第 1 的比例"
     },
     {
@@ -118,6 +118,61 @@
           "name": "命中排名",
           "text": "#1",
           "rule": "期望命中：ds-case-instrument-range、ds-case-lab-timestamp-batch",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "name": "反向题 题号 计分键 端点 量表版本",
+      "metrics": [
+        {
+          "name": "命中排名",
+          "text": "#1",
+          "rule": "期望命中：psychology-item-direction-key",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "name": "量表版本 缺题 最少作答数 T分数 评分手册",
+      "metrics": [
+        {
+          "name": "命中排名",
+          "text": "#1",
+          "rule": "期望命中：psychology-scale-missing-score",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "name": "内部一致性 Cronbach alpha 分量表 维度 效度",
+      "metrics": [
+        {
+          "name": "命中排名",
+          "text": "#1",
+          "rule": "期望命中：psychology-alpha-not-dimensionality",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "name": "语言版本 跨群体 均值比较 测量不变性",
+      "metrics": [
+        {
+          "name": "命中排名",
+          "text": "#1",
+          "rule": "期望命中：psychology-language-group-comparability",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "name": "连续同选项 作答质量 答题时长 注意力题",
+      "metrics": [
+        {
+          "name": "命中排名",
+          "text": "#1",
+          "rule": "期望命中：psychology-straightlining-review",
           "passed": true
         }
       ]
@@ -266,7 +321,7 @@
       ]
     }
   ],
-  "measuredAt": "2026-11-13T00:13:42.746Z",
+  "measuredAt": "2026-12-19T07:12:32.374Z",
   "command": "pnpm vitest run src/knowledge/retrievalEval.test.ts",
   "notCovered": [
     "查询是手写的、且取自规则描述的关键词 —— 所以本报告的分数比 Agent 真实发出的 query 乐观",

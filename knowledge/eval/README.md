@@ -11,8 +11,8 @@ base-clean.csv   ← 干净底表（1000 行 × 11 列），由 injector.mjs --m
       │
       │  按 defects.json 注入
       ↓
-messy-eval.csv   ← 脏数据（1002 行 × 12 列）
-answers.json     ← 标准答案（18 条）
+messy-eval.csv   ← 脏数据（1003 行 × 12 列）
+answers.json     ← 标准答案（19 条）
 ```
 
 **唯一产出者是 `injector.mjs`。** 不要手改这两个产物 —— 手改之后它们与
@@ -43,7 +43,7 @@ node knowledge/eval/dataset/injector.mjs --self-test   # 确定性、形状、�
 | 1 | `missing`（备注，10%） | 1 | 列级 | ❌ 对照 | **不报** —— 低于 0.2 阈值 |
 | 2 | `missing`（组别，15%） | 1 | 列级 | ❌ 对照 | **不报** —— 低于 0.2 阈值 |
 | 3 | `missing`（多选，8%） | 1 | 列级 | ❌ 对照 | **不报** —— 低于 0.2 阈值 |
-| 4 | `missing`（身高，201 行 = 20.06%） | 1 | 列级 | ✅ | 报 medium |
+| 4 | `missing`（身高，201 行 = 20.04%） | 1 | 列级 | ✅ | 报 medium |
 | 5 | `outliers`（身高 999 / 1） | 2 | 行级 | ✅ | 报 2 行 |
 | 6 | `type-consistency`（剂量混入文本 **+ 单位注入的 4 行**） | 3 | 列级 | ✅ | 报「剂量」列，证据里 7 行 |
 | 7 | `unit-consistency`（剂量混 mg/g） | 4 | 列级 | ✅ | 报「剂量」列 |
@@ -53,7 +53,11 @@ node knowledge/eval/dataset/injector.mjs --self-test   # 确定性、形状、�
 | 11 | `range-rules`（同上两点，需传年龄 0–120 规则） | 2 | 行级 | ✅ | 报 2 行 |
 | 12 | `category-synonyms`（学历的 3 种写法） | 1 | 列级 | ✅ | 报「学历」列 |
 | 13 | `duplicates`（复制第 400/500 行） | 2 | 行级 | ✅ | 报重复组 |
-| 14 | `duplicate-column-names` | 1 | 整表级 | ✅ | 报「学号」重复 |
+| 14 | `duplicates`（复制第 550 行，并把「编号」转小写） | 1 | 行级 | ✅ | 报疑似重复（不自动建议删除） |
+| 15 | `duplicate-column-names` | 1 | 整表级 | ✅ | 报「学号」重复 |
+
+第 14 行是 **P0-4 之后新增的疑似重复场景**：复制第 550 行后只把 `编号` 从 `A1550` 改成 `a1550`，
+归一化后相同、原文不同。`checkDuplicates` 应把它报成「疑似重复」而不是完全重复，答案按一对行号记。
 
 **`scored: false` 的四条是对照**：正确答案就是「不报」。它们守的是**误报率** ——
 若实现把 8%/10%/15% 的缺失也报出来、或声称能校验日期合法性，那几条会被算成误报。

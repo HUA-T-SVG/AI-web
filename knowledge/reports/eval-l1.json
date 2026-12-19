@@ -1,10 +1,10 @@
 {
   "title": "L1 检查引擎",
-  "description": "8 项确定性检查的准确率。评测集是注入已知缺陷的 1002 行 × 12 列数据。",
+  "description": "8 项确定性检查的准确率。评测集是注入已知缺陷的 1003 行 × 12 列数据。",
   "metrics": [
     {
       "name": "总体 Precision",
-      "value": 0.9333333333333333,
+      "value": 0.9375,
       "rule": "确定性检查报出来的应当大多是准的，要求 ≥50%",
       "passed": true
     },
@@ -16,8 +16,8 @@
     },
     {
       "name": "检出 / 计分缺陷",
-      "value": 14,
-      "unit": "/14 条",
+      "value": 15,
+      "unit": "/15 条",
       "rule": "注入的每一条计分缺陷都该被检出",
       "passed": true
     },
@@ -173,7 +173,7 @@
       ]
     }
   ],
-  "measuredAt": "2026-10-16T09:00:35.236Z",
+  "measuredAt": "2026-12-19T07:12:35.591Z",
   "command": "pnpm vitest run src/core/evaluate/l1Eval.test.ts",
   "notCovered": [
     "列级缺陷只评「有没有报这一列」，不评「报全了没有」——列级检查结构上不给行号",

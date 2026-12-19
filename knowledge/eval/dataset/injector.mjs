@@ -228,6 +228,8 @@ function inject(base, defects) {
     if (kind === 'duplicates') {
       /**
        * 行级：复制指定行挂到表尾（逐值相同才会被判成完全重复）。
+       * `variant` 可选：复制后只改某一列的写法（大小写/尾空格），让原文不同、
+       * 归一化后相同——这是 P0-4 之后单独走的「疑似重复」分支。
        *
        * 答案记的是**一对行号**（原行 + 复制行），而不是单看复制行。理由：
        * 同一处重复在检出的问题里，`rowIndices` 到底列哪几行取决于分桶顺序，
@@ -238,13 +240,34 @@ function inject(base, defects) {
       for (const source of injection.rows ?? []) {
         const copy = [...rows[source]];
         const copyIndex = rows.length;
+
+        if (injection.variant !== undefined) {
+          const variant = injection.variant;
+          const variantIndex = columnIndex(variant.column);
+          if (variant.transform === 'lower') {
+            copy[variantIndex] = String(copy[variantIndex]).toLowerCase();
+          } else if (variant.transform === 'trailing-space') {
+            copy[variantIndex] = `${copy[variantIndex]} `;
+          } else {
+            throw new Error(`未知的疑似重复变体变换「${variant.transform}」`);
+          }
+          if (String(copy[variantIndex]) === String(rows[source][variantIndex])) {
+            throw new Error(
+              `第 ${source} 行的疑似重复变体没有改变「${variant.column}」，` +
+                '复制出来的仍是完全重复而不是疑似重复',
+            );
+          }
+        }
+
         rows.push(copy);
         answers.push({
           kind,
           scored,
           scope: 'row',
           relatesRows: [source, copyIndex],
-          note: `复制第 ${source} 行到第 ${copyIndex} 行`,
+          note: injection.variant
+            ? `复制第 ${source} 行，并将「${injection.variant.column}」做 ${injection.variant.transform} 变体`
+            : `复制第 ${source} 行到第 ${copyIndex} 行`,
         });
       }
       continue;
@@ -377,7 +400,7 @@ function writeInjected() {
   // 自校验：计分的 `missing` 注入，比例必须真的过阈值。
   //
   // 这条不是洁癖 —— 「200 行缺失 = 20%」这个算式会在加行之后失效：重复对把分母
-  // 撑到 1002 后，200/1002 = 19.96%，恰好跌破 0.2。于是评测会把一处「实现其实
+  // 撑到 1003 后，200/1003 = 19.94%，恰好跌破 0.2。于是评测会把一处「实现其实
   // 没错」算成漏报。算式靠人靠不住，所以落盘前真的数一遍。
   //
   // **分母必须用实际数据行数**（含重复对加出来的行）：实现里的 `checkMissing`
@@ -512,6 +535,19 @@ function runSelfTest() {
     `duplicate-column-names 应让列数变成 ${COLUMNS.length + 1}，实际 ${injected.columns.length}`,
   );
   check(injected.rows.length === 51, `duplicates 应加 1 行，实际 ${injected.rows.length}`);
+
+  // 疑似重复变体：复制后只改大小写，原文不同、归一化后仍相同。
+  const variantProbe = inject(makeBase(50, 1), {
+    injections: [
+      { kind: 'duplicates', rows: [20], variant: { column: '编号', transform: 'lower' } },
+    ],
+  });
+  const codeColumn = COLUMNS.indexOf('编号');
+  check(
+    variantProbe.rows[50][codeColumn] === String(variantProbe.rows[20][codeColumn]).toLowerCase() &&
+      variantProbe.rows[50][codeColumn] !== variantProbe.rows[20][codeColumn],
+    '疑似重复变体没有只改原文写法，或者改坏了归一化等价关系',
+  );
 
   // 4. 篡改反例：把某条**行级**答案的期望值改掉，verify 必须能发现
   const tampered = injected.answers.map((answer) =>

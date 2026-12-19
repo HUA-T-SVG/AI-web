@@ -808,6 +808,7 @@ export function AgentPanel() {
           {llmError ? (
             <div
               role="alert"
+              data-testid="llm-error"
               className="mt-4 rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-sm text-danger-700"
             >
               <p className="font-medium">{llmError.title}</p>
