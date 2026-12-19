@@ -60,10 +60,19 @@ test('导入数据后看板显示本次分析的质量概览与图表', async ({
   // 直接 page.getByText 会命中多个节点（strict mode 直接报错）
   await expect(page.getByTestId('data-context').getByText('messy-survey.csv')).toBeVisible();
 
-  // 图表容器：ECharts 画在 canvas 上，断言容器存在 + 有无障碍标签
-  const chart = page.getByTestId('chart').first();
-  await expect(chart).toBeVisible();
-  await expect(chart).toHaveAttribute('aria-label', /.+/);
+  // 图表容器：ECharts 画在 canvas 上，断言容器存在 + 有无障碍标签。
+  // 缺失率图在检出分布图前面，用各自的 testId 区分，避免只验到其中一张。
+  const missingChart = page.getByTestId('missing-rate-chart');
+  await expect(missingChart).toBeVisible();
+  await expect(missingChart).toHaveAttribute('aria-label', /缺失率最高的字段/);
+  await expect(page.getByTestId('missing-rate-total')).toContainText('列有缺失');
+  const missingRows = page.getByTestId('missing-rate-section').getByRole('listitem');
+  expect(await missingRows.count()).toBeGreaterThan(0);
+  expect(await missingRows.count()).toBeLessThanOrEqual(10);
+
+  const issueChart = page.getByTestId('chart');
+  await expect(issueChart).toBeVisible();
+  await expect(issueChart).toHaveAttribute('aria-label', /.+/);
 
   // 检查是异步的（Worker）。看板**不许**在检查没跑完或跑失败时给结论 ——
   // 一句绿色的「这份数据没检出问题」在那一页就等于伪造结论。

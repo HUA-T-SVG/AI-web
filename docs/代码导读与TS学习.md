@@ -12629,12 +12629,12 @@ if (round === spec.maxRounds) hitRoundLimit = true;
 | --- | --- | --- |
 | 同步脚本**只拷不解析** | 手工拷的那份迟早与真源分叉，而"分叉的指标比没有指标更糟" | `scripts/sync-eval.mjs` |
 | `public/eval/` 进 `.gitignore`，但 `knowledge/reports/eval-*.json` **入库** | 产物不入库；真源是判断依据，"看板不能依赖『跑过评测的机器』" | `.gitignore` |
-| ECharts **按需引入**，注册集中在 `Chart.tsx` | 整包约 1 MB，而 `/export` 只是一张饼图；注册集中后谁要加图改一处 | `src/ui/components/Chart.tsx` |
+| ECharts **按需引入**，注册集中在 `Chart.tsx` | 整包约 1 MB，而 `/export` 只需要饼图与柱状图；注册集中后谁要加图改一处 | `src/ui/components/Chart.tsx` |
 | 评测区块**默认折叠** | 看板要能被"扫一眼"；但评测证据不能删，它是"量化评测"在界面上唯一的落点 | `QualityReportPanel.tsx` |
 
 ECharts 那条还记了一次"删功能"的判断：
 
-> **只注册实际用到的**：目前看板只用饼图（检出问题按检查项分布）。曾经还画过一张「L1 各检查项 Precision/Recall」柱状图，但它与上方列表里的同一批数字完全重复，而斜排的列名还挤在一起 —— 看着更满，读起来更慢，所以删掉了。
+> **只注册实际用到的**：当前看板用饼图（检出问题按检查项分布）和柱状图（缺失率最高的字段）。曾经还画过一张「L1 各检查项 Precision/Recall」柱状图，但它与上方列表里的同一批数字完全重复，而斜排的列名还挤在一起 —— 看着更满，读起来更慢，所以删掉了；这次的缺失率柱状图**不是同一批数字**，所以重新注册了 `BarChart` 与 `GridComponent`。
 >
 > —— `src/ui/components/Chart.tsx`
 

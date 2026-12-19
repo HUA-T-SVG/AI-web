@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Download,
   FileJson,
@@ -16,6 +16,7 @@ import { Card, CardBody, CardHeader, CardTitle } from '@/ui/components/base/Card
 import { EmptyState } from '@/ui/components/base/EmptyState';
 import { Notice } from '@/ui/components/base/Notice';
 import { ReportDocument } from '@/ui/components/ReportDocument';
+import { ScriptPreviewDialog } from '@/ui/components/ScriptPreviewDialog';
 import { useDatasetStore } from '@/ui/stores/datasetStore';
 import { useProvenanceStore } from '@/ui/stores/provenanceStore';
 import { useRangeRuleStore } from '@/ui/stores/rangeRuleStore';
@@ -131,6 +132,8 @@ export function ExportPanel() {
   // 失败也必须说出来，静默无反应会让用户以为按钮坏了
   const [wordBusy, setWordBusy] = useState(false);
   const [wordError, setWordError] = useState<string | null>(null);
+  const [scriptPreview, setScriptPreview] = useState<string | null>(null);
+  const closeScriptPreview = useCallback(() => setScriptPreview(null), []);
 
   useEffect(() => {
     let alive = true;
@@ -607,16 +610,26 @@ export function ExportPanel() {
               </p>
             </div>
             <div className="rounded-lg border border-line px-3 py-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() =>
-                  download(`清洗脚本-${stamp()}.py`, generateScript(), 'text/x-python')
-                }
-              >
-                <FileTerminal className="h-4 w-4" aria-hidden="true" />
-                pandas 脚本
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    download(`清洗脚本-${stamp()}.py`, generateScript(), 'text/x-python')
+                  }
+                >
+                  <FileTerminal className="h-4 w-4" aria-hidden="true" />
+                  pandas 脚本
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  data-testid="script-preview-open"
+                  onClick={() => setScriptPreview(generateScript())}
+                >
+                  预览脚本
+                </Button>
+              </div>
               <p className="mt-1 text-xs text-ink-muted">
                 与界面同源的脚本，适合在本地复现这次处理。
               </p>
@@ -715,6 +728,9 @@ export function ExportPanel() {
           数据指纹：<code className="ml-1 break-all">{provenance.datasetFingerprint}</code>
         </Notice>
       </CardBody>
+      {scriptPreview !== null ? (
+        <ScriptPreviewDialog script={scriptPreview} onClose={closeScriptPreview} />
+      ) : null}
     </Card>
   );
 }

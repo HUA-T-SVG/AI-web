@@ -7,6 +7,7 @@ import { useDatasetStore } from '@/ui/stores/datasetStore';
 import { summarizeChecks } from '@/ui/lib/qualityOverview';
 import { checkLabel } from '@/ui/lib/checkLabels';
 import { useProvenanceStore } from '@/ui/stores/provenanceStore';
+import { topMissingRates } from '@/ui/lib/missingRate';
 import type { EvalSection } from '../../../scripts/evalEmit';
 
 /**
@@ -216,7 +217,11 @@ function RagComparisonDetails({ report }: { report: RagComparisonSummary }) {
 }
 
 export function QualityReportPanel() {
-  const profile = useDatasetStore((state) => state.profile);
+  // 概览和缺失率图都看**当前工作数据**：清洗后 workingProfile 会重算，
+  // 否则这张卡会一边显示当前检查结论、一边显示导入时的旧缺失率。
+  const importedProfile = useDatasetStore((state) => state.profile);
+  const workingProfile = useDatasetStore((state) => state.workingProfile);
+  const profile = workingProfile ?? importedProfile;
   const issues = useDatasetStore((state) => state.issues);
   const parseResult = useDatasetStore((state) => state.parseResult);
   const synonymStatus = useDatasetStore((state) => state.synonymStatus);
@@ -289,6 +294,47 @@ export function QualityReportPanel() {
     [byCheckId],
   );
 
+  const missingRateSummary = useMemo(
+    () =>
+      profile === null
+        ? { bars: [], totalWithMissing: 0 }
+        : topMissingRates(profile.columns),
+    [profile],
+  );
+
+  const missingRateChart = useMemo(
+    () => ({
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        valueFormatter: (value: unknown) => `${value}%`,
+      },
+      grid: { left: 8, right: 28, top: 8, bottom: 8, containLabel: true },
+      xAxis: {
+        type: 'value',
+        max: 100,
+        axisLabel: { formatter: '{value}%' },
+        splitLine: { lineStyle: { color: '#e7eeec' } },
+      },
+      yAxis: {
+        type: 'category',
+        inverse: true,
+        data: missingRateSummary.bars.map((bar) => bar.name),
+        axisLabel: { fontSize: 11 },
+      },
+      series: [
+        {
+          type: 'bar',
+          data: missingRateSummary.bars.map((bar) => bar.percent),
+          barMaxWidth: 18,
+          itemStyle: { borderRadius: [0, 4, 4, 0] },
+          label: { show: true, position: 'right', formatter: '{c}%', fontSize: 11 },
+        },
+      ],
+    }),
+    [missingRateSummary],
+  );
+
   return (
     <div className="space-y-6" data-testid="quality-report-panel">
       {/* —— 这份数据有多脏 —— */}
@@ -320,6 +366,49 @@ export function QualityReportPanel() {
                   语义归并未完成，下面的「分析说明」有原因。
                 </p>
               ) : null}
+
+              {missingRateSummary.totalWithMissing === 0 ? (
+                <p className="mt-4 border-t border-line pt-4 text-sm text-ink-muted" data-testid="missing-rate-empty">
+                  这份数据没有缺失值。
+                </p>
+              ) : (
+                <section className="mt-4 border-t border-line pt-4" data-testid="missing-rate-section">
+                  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="text-sm font-medium text-ink">缺失率最高的字段</h3>
+                    <span className="text-xs text-ink-muted" data-testid="missing-rate-total">
+                      {missingRateSummary.totalWithMissing > missingRateSummary.bars.length
+                        ? `共 ${missingRateSummary.totalWithMissing} 列有缺失，图中展示前 ${missingRateSummary.bars.length} 列`
+                        : `共 ${missingRateSummary.bars.length} 列有缺失`}
+                    </span>
+                  </div>
+                  <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
+                    <Chart
+                      option={missingRateChart}
+                      testId="missing-rate-chart"
+                      ariaLabel={`缺失率最高的字段（共 ${missingRateSummary.totalWithMissing} 列有缺失，展示前 ${missingRateSummary.bars.length} 列）：${missingRateSummary.bars
+                        .map((bar) => `${bar.name} ${bar.percent.toFixed(1)}%（缺失 ${bar.missingCount} 行）`)
+                        .join('，')}`}
+                      className="h-64 w-full"
+                    />
+                    <ul className="space-y-1 text-sm text-ink">
+                      {missingRateSummary.bars.map((bar, index) => (
+                        <li
+                          key={`${bar.name}-${index}`}
+                          className="flex items-baseline justify-between gap-3 border-b border-line py-1 last:border-0"
+                        >
+                          <span className="min-w-0 truncate" title={bar.name}>
+                            {bar.name}
+                          </span>
+                          <span className="shrink-0 tabular-nums text-ink-muted">
+                            {bar.percent.toFixed(1)}%（{bar.missingCount} 行）
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <p className="mt-1 text-xs text-ink-muted">图表只作概览，完整缺失数见列画像。</p>
+                </section>
+              )}
 
               <div className="mt-4">
                 {checksSummary.verdict === 'failed' ? (
