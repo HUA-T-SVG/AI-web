@@ -27,7 +27,10 @@ const DATASET_DIR = resolve(process.cwd(), 'knowledge/eval/dataset');
 
 /** 极简 CSV 读取：评测集是自己的脚本生成的，格式受控（引号只在必要时出现）。 */
 function parseCsv(text: string): { columns: string[]; rows: string[][] } {
-  const lines = text.trimEnd().split('\n');
+  // Git 在 Windows 上可能按 CRLF 检出（core.autocrlf=true）；这个极简解析器
+  // 只按 \n 切会留下行尾的 \r，表头最后一个列名就变成「学号\r」而不与
+  // 第一个「学号」重复，判重测试会假红。统一行尾，与仓库里的 LF 一致。
+  const lines = text.replace(/\r\n?/g, '\n').trimEnd().split('\n');
   const cells = (line: string): string[] => {
     const out: string[] = [];
     let current = '';

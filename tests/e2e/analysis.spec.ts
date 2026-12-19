@@ -708,11 +708,26 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
     await expect(page).toHaveURL(/\/export$/);
     await expect(page.getByText(/已应用 2 条动作/)).toBeVisible();
 
+    // 在线预览与下载必须读同一份脚本；预览只加行号，复制内容不带行号。
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByTestId('script-preview-open').click();
+    const preview = page.getByTestId('script-preview-dialog');
+    await expect(preview).toBeVisible();
+    await expect(page.getByTestId('script-preview-code')).toContainText('import pandas as pd');
+    await page.getByTestId('script-preview-copy').click();
+    await expect(page.getByTestId('script-preview-copy')).toHaveText('已复制');
+    const copied = await page.evaluate(async () => await navigator.clipboard.readText());
+    expect(copied).toContain('import pandas as pd');
+    await page.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
+
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'pandas 脚本' }).click(),
     ]);
     expect(download.suggestedFilename()).toMatch(/^清洗脚本-.*\.py$/);
+    const downloaded = readFileSync((await download.path())!, 'utf8');
+    expect(copied.replace(/\r\n/g, '\n')).toBe(downloaded);
 
     const [provenanceDownload] = await Promise.all([
       page.waitForEvent('download'),
