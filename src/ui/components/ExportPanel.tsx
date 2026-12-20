@@ -76,6 +76,7 @@ export function ExportPanel() {
   const current = useProvenanceStore((state) => state.current);
   const original = useProvenanceStore((state) => state.original);
   const steps = useProvenanceStore((state) => state.steps);
+  const dataChanged = current !== null && original !== null && current !== original;
   const skipped = useProvenanceStore((state) => state.skipped);
   const sessionStartedAt = useProvenanceStore((state) => state.sessionStartedAt);
   const undo = useProvenanceStore((state) => state.undo);
@@ -394,7 +395,7 @@ export function ExportPanel() {
         <CardBody>
           <EmptyState
             title="还没有导入数据"
-            description="清洗后数据、处理留痕与 pandas 脚本都由本次清洗生成。先导入并完成一次清洗。"
+            description="当前数据、处理留痕与 pandas 脚本都由同一套处理动作生成。先导入数据，再按需执行清洗。"
           />
         </CardBody>
       </Card>
@@ -583,12 +584,18 @@ export function ExportPanel() {
             <div className="rounded-lg border border-line px-3 py-2">
               <Button
                 size="sm"
-                onClick={() => download(`清洗后数据-${stamp()}.csv`, toCsv(current), 'text/csv')}
+                onClick={() => download(`${dataChanged ? '清洗后数据' : '当前数据'}-${stamp()}.csv`, toCsv(current), 'text/csv')}
               >
                 <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-                清洗后数据（CSV）
+                {dataChanged ? '清洗后数据（CSV）' : '当前数据（CSV）'}
               </Button>
-              <p className="mt-1 text-xs text-ink-muted">当前版本清洗后的数据，适合继续分析。</p>
+              <p className="mt-1 text-xs text-ink-muted">
+                {dataChanged
+                  ? '当前版本清洗后的数据，适合继续分析。'
+                  : steps.length > 0
+                    ? '处理动作已记录，但数据没有实际改动；导出的仍是当前数据。'
+                    : '当前工作数据（尚未执行清洗），适合继续分析。'}
+              </p>
             </div>
             <div className="rounded-lg border border-line px-3 py-2">
               <Button

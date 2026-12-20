@@ -96,7 +96,7 @@ export function RecommendedChartCard({ chart }: { chart: RecommendedChart }) {
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-[17px] font-semibold tracking-[-0.02em] text-ink">{chart.title}</p>
-        <span className="rounded-full bg-ai-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-ai-700">
+        <span className="rounded-full bg-ai-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-ai-800">
           AI 推荐图表
         </span>
       </div>

@@ -259,7 +259,7 @@ function ToolPart({
       // 以为是程序在忙，而实际上界面在等他输入
       if (part.type === 'tool-ask_clarification' || waiting) {
         return (
-          <p className="w-fit rounded-full bg-ai-50 px-3 py-1.5 text-[11px] text-ai-700">
+          <p className="w-fit rounded-full bg-ai-50 px-3 py-1.5 text-[11px] text-ai-800">
             {label} · 已向你提问，等待回答
           </p>
         );
@@ -399,6 +399,7 @@ export function AgentPanel() {
 
   const addIssue = useReviewStore((state) => state.addIssue);
   const reviewCount = useReviewStore((state) => state.items.length);
+  const executedVersion = useReviewStore((state) => state.executedVersion);
   const pendingReviewCount = useReviewStore(
     (state) => pendingCleaningCount(state.items, state.clarificationHolds),
   );
@@ -575,15 +576,19 @@ export function AgentPanel() {
     });
 
   const derived = derivePhase(messages);
+  const busy = status === 'submitted' || status === 'streaming';
   // 审阅与执行发生在会话结束之后，derivePhase 看不到这两步 —— 用两个 store 的
-  // 事实把它补上：有已提交建议就进入「人工确认」，有已执行动作就到「执行与留痕」
-  const activePhase: PhaseId = appliedSteps > 0 ? 'apply' : reviewCount > 0 ? 'review' : derived;
+  // 事实把它补上：有当前一轮的建议就进入「人工确认」，已执行完的批次才到「执行与留痕」。
+  // 清洗后重新分析时 beginRun 会清空 executedVersion；上一轮的 appliedSteps 不能压住
+  // 新一轮的待确认 / 待核对结论。
+  const openReview = reviewCount > 0 && executedVersion === null;
+  const batchApplied = executedVersion !== null || appliedSteps > 0;
+  const activePhase: PhaseId = openReview ? 'review' : busy ? derived : batchApplied ? 'apply' : derived;
   const phaseIndex = Math.max(
     0,
     PHASES.findIndex((item) => item.id === activePhase),
   );
   const currentPhase = PHASES.find((item) => item.id === activePhase);
-  const busy = status === 'submitted' || status === 'streaming';
   const llmError = error ? normalizeLlmError(error) : null;
   // 断在哪一步只有消息说得清，所以每次渲染现算；没有可续跑的环节时给 null
   const retryPlan = retryPlanFor(messages);
@@ -758,7 +763,9 @@ export function AgentPanel() {
         : activePhase === 'apply'
           ? { tone: 'success' as const, text: '已完成' }
           : activePhase === 'review'
-            ? { tone: 'medium' as const, text: '等待人工确认' }
+            ? pendingReviewCount > 0
+              ? { tone: 'medium' as const, text: '等待人工确认' }
+              : { tone: 'neutral' as const, text: '待查看' }
             : messages.length === 0
               ? { tone: 'neutral' as const, text: '待开始' }
               : { tone: 'ai' as const, text: '进行中' };
@@ -775,25 +782,27 @@ export function AgentPanel() {
           ? { before: '正在检查这份数据', count: null as number | null, after: '。', description: 'AI 只读统计摘要，检查在你的浏览器里完成。' }
           : planReady
             ? { before: '计划已就绪，', count: null as number | null, after: '等你确认。', description: '确认后，AI 只能执行你勾选的检查项和字段。' }
-            : appliedSteps > 0
+            : pendingReviewCount > 0
               ? {
-                  before: dataChanged ? '清洗已执行' : '处理动作已记录',
-                  count: null as number | null,
-                  after: '，可以去看报告了。',
-                  description: dataChanged
-                    ? '报告、脚本和留痕由同一次清洗生成。'
-                    : '数据没有实际改动；报告与留痕仍会保留这轮决定。',
+                  before: '检查完成，发现 ',
+                  count: reviewCount,
+                  after: ' 个问题。',
+                  description: `其中 ${pendingReviewCount} 条清洗建议待确认；逐条处理后再执行。`,
                 }
-              : pendingReviewCount > 0
-                ? {
-                    before: '检查完成，发现 ',
-                    count: reviewCount,
-                    after: ' 个问题。',
-                    description: `其中 ${pendingReviewCount} 条清洗建议待确认；逐条处理后再执行。`,
-                  }
-                : reviewCount > 0
-                  ? { before: '本轮结论已生成', count: null as number | null, after: '，等你查看。', description: '没有待确认的清洗建议；人工核对与已处理的结论都在下方。' }
-                  : { before: '这份数据，继续往下看', count: null as number | null, after: '。', description: 'AI 已在浏览器内读完统计摘要。' };
+              : openReview
+                ? { before: '本轮结论已生成', count: null as number | null, after: '，等你查看。', description: '没有待确认的清洗建议；人工核对与已处理的结论都在下方。' }
+                : appliedSteps > 0
+                  ? {
+                      before: dataChanged ? '清洗已执行' : '处理动作已记录',
+                      count: null as number | null,
+                      after: '，可以去看报告了。',
+                      description: dataChanged
+                        ? '报告、脚本和留痕由同一次清洗生成。'
+                        : '数据没有实际改动；报告与留痕仍会保留这轮决定。',
+                    }
+                  : reviewCount > 0
+                    ? { before: '本轮结论已生成', count: null as number | null, after: '，等你查看。', description: '没有待确认的清洗建议；人工核对与已处理的结论都在下方。' }
+                    : { before: '这份数据，继续往下看', count: null as number | null, after: '。', description: 'AI 已在浏览器内读完统计摘要。' };
 
   const railNext: {
     title: string;
@@ -811,18 +820,20 @@ export function AgentPanel() {
           ? { title: '接着上次的进度跑', description: '已经产生的记录不会丢；重试会从断点继续。', label: null }
           : pendingReviewCount > 0
             ? { title: '逐条确认结论', description: `${pendingReviewCount} 条清洗建议待确认；接受、修改或拒绝后再执行清洗。`, label: `确认 ${pendingReviewCount} 条问题`, scrollTo: 'issue-review' }
-            : appliedSteps > 0
-              ? {
-                  title: '查看报告与导出',
-                  description: dataChanged
-                    ? '清洗已执行，报告与留痕已按当前版本生成。'
-                    : '处理动作已记录；数据没有实际改动，报告与留痕仍可查看。',
-                  label: '去报告与导出',
-                  href: '/export',
-                }
-              : reviewCount > 0
-                ? { title: '查看审阅与执行', description: '结论已生成；人工核对与执行都在下方，处理完即可导出。', label: '查看审阅', scrollTo: 'issue-review' }
-                : { title: '继续提问', description: '需要进一步核对时，在下方继续输入。', label: null };
+            : openReview
+              ? { title: '查看审阅与执行', description: '结论已生成；人工核对与执行都在下方，处理完即可导出。', label: '查看审阅', scrollTo: 'issue-review' }
+              : appliedSteps > 0
+                ? {
+                    title: '查看报告与导出',
+                    description: dataChanged
+                      ? '清洗已执行，报告与留痕已按当前版本生成。'
+                      : '处理动作已记录；数据没有实际改动，报告与留痕仍可查看。',
+                    label: '去报告与导出',
+                    href: '/export',
+                  }
+                : reviewCount > 0
+                  ? { title: '查看审阅与执行', description: '结论已生成；人工核对与执行都在下方，处理完即可导出。', label: '查看审阅', scrollTo: 'issue-review' }
+                  : { title: '继续提问', description: '需要进一步核对时，在下方继续输入。', label: null };
 
   const hasNotices =
     rulesChanged || policyNotice !== '' || planReady || (analysisData !== null && analysisProfile === null);
@@ -908,7 +919,7 @@ export function AgentPanel() {
             id="analysis-hero-title"
             className="text-[40px] font-semibold leading-[1.15] tracking-[-0.045em] text-ink sm:text-[56px]"
           >
-            先检查，再下结论<span className="text-ai-500">。</span>
+             先检查，再下结论<span className="text-ai-700">。</span>
           </h1>
           <p className="mt-4 max-w-[560px] text-[15px] leading-[1.8] text-ink-muted">
             原始数据不会上传。AI 只读统计摘要，检查在你的浏览器里完成。
@@ -945,7 +956,7 @@ export function AgentPanel() {
                   className={cn(
                     'inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs transition-colors max-md:min-h-11',
                     intent.ai
-                      ? 'border-ai-200 bg-ai-50 text-ai-700 hover:bg-ai-100'
+                      ? 'border-ai-200 bg-ai-50 text-ai-800 hover:bg-ai-100'
                       : 'border-line bg-surface/80 text-ink hover:bg-[#faf8f5]',
                   )}
                 >
@@ -972,7 +983,7 @@ export function AgentPanel() {
             >
               {analysisHeadline.before}
               {analysisHeadline.count !== null ? (
-                <span className="mx-1 inline-block align-[-2px] text-[34px] leading-none text-ai-500 sm:text-[40px]">
+                <span className="mx-1 inline-block align-[-2px] text-[34px] leading-none text-ai-700 sm:text-[40px]">
                   {analysisHeadline.count}
                 </span>
               ) : null}
@@ -1035,7 +1046,7 @@ export function AgentPanel() {
                         className="flex items-start gap-3"
                       >
                         <span
-                          className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ai-50 text-ai-500"
+                          className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ai-50 text-ai-700"
                           aria-hidden="true"
                         >
                           <Sparkles className="h-4 w-4" />

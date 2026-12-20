@@ -13,6 +13,7 @@ function input(overrides: Partial<WorkbenchViewInput> = {}): WorkbenchViewInput 
     checksStatus: 'done',
     pendingReviewCount: 0,
     reviewCount: 0,
+    reviewOpen: false,
     appliedSteps: 0,
     dataChanged: false,
     pendingConclusions: conclusions,
@@ -47,7 +48,7 @@ describe('deriveWorkbenchView', () => {
 
   it('结论已生成但还没执行清洗时，引导回审阅与执行且不说“都已处理完”', () => {
     const view = deriveWorkbenchView(
-      input({ pendingReviewCount: 0, reviewCount: 2, appliedSteps: 0 }),
+      input({ pendingReviewCount: 0, reviewCount: 2, reviewOpen: true, appliedSteps: 0 }),
     );
 
     expect(view?.statusLabel).toBe('待收尾');
@@ -75,6 +76,20 @@ describe('deriveWorkbenchView', () => {
     expect(recordedOnly?.headline.before).toBe('处理动作已记录，');
     expect(recordedOnly?.description).toContain('没有实际改动');
     expect(recordedOnly?.primaryAction).toEqual({ label: '查看报告与导出', href: '/export' });
+
+    // 清洗后重开一轮并产生新结论：executedVersion 被 beginRun 清空，reviewOpen 必须压过上一轮的 appliedSteps。
+    const secondRun = deriveWorkbenchView(
+      input({
+        pendingReviewCount: 0,
+        reviewCount: 1,
+        reviewOpen: true,
+        appliedSteps: 1,
+        dataChanged: true,
+      }),
+    );
+    expect(secondRun?.statusLabel).toBe('待收尾');
+    expect(secondRun?.headline).toEqual({ before: '本轮结论已生成，', count: null, after: '等你查看。' });
+    expect(secondRun?.primaryAction).toEqual({ label: '查看审阅与执行', href: '/analysis' });
   });
 
   it('检查完成但没有 AI 结论时，先去质量检查；检查失败时明说再试', () => {

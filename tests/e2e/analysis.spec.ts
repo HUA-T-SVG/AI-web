@@ -325,7 +325,7 @@ test('窄屏可选保留占位码，导出数据和留痕都符合决定', async
   await expect(page.getByTestId('report-comparisons')).toContainText('已记录执行：保留并标记复核');
   await expect(page.getByTestId('report-risks')).toContainText('占位码「999」已保留，待核对');
   const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: '清洗后数据（CSV）' }).click();
+  await page.getByRole('button', { name: '当前数据（CSV）' }).click();
   const download = await downloadEvent;
   expect(readFileSync((await download.path())!, 'utf8')).toContain('8,999');
   const journalEvent = page.waitForEvent('download');
@@ -977,14 +977,44 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
         return;
       }
 
-      // 第三次请求就是清洗后的第二次分析：把请求体留下来检查摘要
-      const payload = route.request().postDataJSON() as {
-        messages?: { role: string; content?: unknown }[];
-      };
-      const lastUserMessage = [...(payload.messages ?? [])]
-        .reverse()
-        .find((m) => m.role === 'user');
-      secondRequestBody = JSON.stringify(lastUserMessage ?? payload);
+      // 第三次请求就是清洗后的第二次分析：把请求体留下来检查摘要。
+      // 这一轮先提交一条新建议；工具结果会自动续跑出第四次请求，再由第四次返回收尾文本。
+      if (call === 3) {
+        const payload = route.request().postDataJSON() as {
+          messages?: { role: string; content?: unknown }[];
+        };
+        const lastUserMessage = [...(payload.messages ?? [])]
+          .reverse()
+          .find((m) => m.role === 'user');
+        secondRequestBody = JSON.stringify(lastUserMessage ?? payload);
+        await route.fulfill({
+          status: 200,
+          headers: SSE_HEADERS,
+          body: uiMessageStream([
+            { type: 'start', messageId: 'msg-second' },
+            { type: 'start-step' },
+            ...submitStep('submit-second', {
+              checkId: 'outliers',
+              severity: 'high',
+              title: '第二轮发现年龄取值越界',
+              description: '年龄列仍有 999。',
+              columns: ['年龄'],
+              suggestion: {
+                action: 'review_range_violations',
+                params: {},
+                rationale: '需要人工核对这条记录',
+                columns: ['年龄'],
+              },
+              confidence: 0.8,
+            }),
+            { type: 'finish-step' },
+            { type: 'finish' },
+          ]),
+        });
+        return;
+      }
+
+      // 第四次请求：第二轮收尾
       await route.fulfill({
         status: 200,
         headers: SSE_HEADERS,
@@ -1018,6 +1048,13 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
     // 摘要里的规模必须是清洗后的 6 行；旧实现会发 7 行
     expect(secondRequestBody).toContain('规模：6 行 × 5 列');
     expect(secondRequestBody).not.toContain('规模：7 行 × 5 列');
+
+    // 清洗后重开一轮：executedVersion 已被 beginRun 清空，新一轮结论不能被上一轮的
+    // appliedSteps 压成「清洗已执行、可以去看报告了」。
+    await expect(page.getByText('还有 1 条未确认')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '检查完成，发现 1 个问题。' })).toBeVisible();
+    await expect(page.getByText('其中 1 条清洗建议待确认；逐条处理后再执行。')).toBeVisible();
+    await expect(page.locator('[aria-label="分析步骤"] [aria-current="step"]')).toContainText('人工确认');
   });
 
   test('窄屏下执行入口固定在底部操作区，不随列表滚走', async ({ page }) => {
@@ -1176,6 +1213,7 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
 
     await page.getByTestId('sidebar').getByRole('link', { name: '质量检查' }).click();
     await expect(page).toHaveURL(/\/check$/);
+    await expect(page.getByRole('heading', { name: '原始数据（已记录决定）' })).toBeVisible();
     await expect(page.getByTestId('data-context')).toContainText('原始数据 · 已记录决定');
     await expect(page.getByTestId('data-context')).not.toContainText('清洗后数据');
 
