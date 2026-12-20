@@ -12,6 +12,8 @@ export interface WorkbenchViewInput {
   checksStatus: ChecksStatus;
   pendingReviewCount: number;
   reviewCount: number;
+  /** 当前这一轮有结论且尚未执行过；做过清洗后重新分析时，不能被上一轮的 appliedSteps 压住。 */
+  reviewOpen: boolean;
   appliedSteps: number;
   /** 当前工作数据是否真的改过；「记录了动作但 0 改动」不能写成「清洗已执行」。 */
   dataChanged: boolean;
@@ -52,7 +54,7 @@ export interface WorkbenchView {
 export function deriveWorkbenchView(input: WorkbenchViewInput): WorkbenchView | null {
   if (!input.hasData) return null;
 
-  const { checksStatus, pendingReviewCount: pending, reviewCount, appliedSteps, dataChanged } = input;
+  const { checksStatus, pendingReviewCount: pending, reviewCount, reviewOpen, appliedSteps, dataChanged } = input;
   const conclusions = input.pendingConclusions.slice(0, 2);
   const stats = { pending, conclusions: reviewCount, applied: appliedSteps };
 
@@ -64,6 +66,20 @@ export function deriveWorkbenchView(input: WorkbenchViewInput): WorkbenchView | 
       statusLabel: '待确认',
       statusTone: 'pending',
       primaryAction: { label: `继续确认 ${pending} 条问题`, href: '/analysis' },
+      secondaryAction: { label: '查看报告预览', href: '/export' },
+      stats,
+      conclusions,
+    };
+  }
+
+  if (reviewOpen) {
+    return {
+      headline: { before: '本轮结论已生成，', count: null, after: '等你查看。' },
+      description:
+        '审阅区里可能还有需要人工核对或执行的条目；处理完即可导出。\n原始数据仍保留在本机。',
+      statusLabel: '待收尾',
+      statusTone: 'pending',
+      primaryAction: { label: '查看审阅与执行', href: '/analysis' },
       secondaryAction: { label: '查看报告预览', href: '/export' },
       stats,
       conclusions,

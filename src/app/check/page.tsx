@@ -167,6 +167,9 @@ export default function CheckPage() {
   const selectedScenarioId = useScenarioStore((state) => state.scenarioId);
   const scenario = scenarioById(selectedScenarioId);
   const executedSteps = useProvenanceStore((state) => state.steps.length);
+  const originalDataset = useProvenanceStore((state) => state.original);
+  const currentDataset = useProvenanceStore((state) => state.current);
+  const dataChanged = currentDataset !== null && originalDataset !== null && currentDataset !== originalDataset;
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
   const [onlyRelated, setOnlyRelated] = useState(false);
   const [focusedColumn, setFocusedColumn] = useState<number | null>(null);
@@ -423,7 +426,7 @@ export default function CheckPage() {
             [
               ['issues', `问题列表（${issues.length}）`],
               ['detail', '判定依据'],
-              ['data', executedSteps > 0 ? '清洗后数据' : '原始数据'],
+              ['data', dataChanged ? '清洗后数据' : executedSteps > 0 ? '原始数据（已记录决定）' : '原始数据'],
               ['profile', '字段概况'],
             ] as const
           ).map(([id, label]) => (
@@ -491,17 +494,19 @@ export default function CheckPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-baseline gap-2">
               <h2 id="raw-data-title" className="text-lg font-semibold tracking-tight text-ink">
-                {executedSteps > 0 ? '清洗后数据' : '原始数据'}
+                {dataChanged ? '清洗后数据' : executedSteps > 0 ? '原始数据（已记录决定）' : '原始数据'}
               </h2>
-              <Badge tone={executedSteps > 0 ? 'brand' : 'neutral'}>
-                {executedSteps > 0 ? '当前工作版本' : '未清洗'}
+              <Badge tone={dataChanged ? 'brand' : 'neutral'}>
+                {dataChanged ? '当前工作版本' : executedSteps > 0 ? '已记录决定' : '未清洗'}
               </Badge>
               <Badge tone="neutral">数据版本 v{dataVersion}</Badge>
               <span className="text-xs text-ink-muted">
                 {selectedIssue
                   ? `已高亮「${checkLabel(selectedIssue.checkId)}」相关记录`
                   : '选中左侧问题后，这里高亮对应记录'}
-                {executedSteps > 0 ? ' · 原始数据仍保留在撤销栈里，回到导出页可以撤销' : ''}
+                {dataChanged
+                  ? ' · 原始数据仍保留在撤销栈里，回到导出页可以撤销'
+                  : executedSteps > 0 ? ' · 数据没有实际改动，处理决定已记录' : ''}
               </span>
             </div>
             <Button

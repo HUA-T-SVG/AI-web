@@ -135,7 +135,7 @@ test('看板不影响同一页的导出功能', async ({ page }) => {
   // 看板在上、导出在下，两者共存。导出按钮的文案取自 ExportPanel
   // （三样产出 + 撤销），不另猜名称
   await expect(page.getByTestId('quality-report-panel')).toBeVisible();
-  await expect(page.getByRole('button', { name: '清洗后数据（CSV）' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '当前数据（CSV）' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'pandas 脚本' })).toBeVisible();
 });
 
@@ -156,7 +156,7 @@ test('整页加载导出页时，从本机暂存恢复数据不会打乱 Hook �
   // 先确认走的确实是「整页加载 → 从本机暂存恢复」这条路
   await expect(page.getByTestId('restore-notice')).toBeVisible();
   // 再从空状态恢复出可用的导出面板
-  await expect(page.getByRole('button', { name: '清洗后数据（CSV）' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '当前数据（CSV）' })).toBeVisible();
   await expect(page.getByRole('button', { name: '处理留痕（JSON）' })).toBeVisible();
 
   expect(errors, `控制台出现错误：\n${errors.join('\n')}`).toEqual([]);
@@ -231,7 +231,7 @@ test('可读报告：分区齐全，打印按钮调用浏览器打印', async ({
   );
 
   // 数据指纹与应用版本来自同一份 provenance，不是另算一份
-  await expect(report.getByText('清洗前数据指纹')).toBeVisible();
+  await expect(report.getByText('处理前数据指纹')).toBeVisible();
   await expect(report.getByText('应用版本')).toBeVisible();
 
   // 两个入口的文案必须如实描述路径：这里没有「直接生成 PDF」，只有打印
@@ -307,7 +307,7 @@ test('打印媒体下只保留报告，页面其余部分不输出', async ({ pa
 
   // 导航、页面标题、看板与其它导出按钮都应该从打印输出里消失
   await expect(page.getByTestId('quality-report-panel')).toBeHidden();
-  await expect(page.getByRole('button', { name: '清洗后数据（CSV）' })).toBeHidden();
+  await expect(page.getByRole('button', { name: '当前数据（CSV）' })).toBeHidden();
   await expect(page.getByRole('link', { name: '报告与导出' }).first()).toBeHidden();
 
   await page.emulateMedia({ media: 'screen' });

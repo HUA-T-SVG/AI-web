@@ -7,7 +7,7 @@
   --line: var(--color-line);
   --line-soft: #f2ede6;
   --orange: var(--color-ai-500);
-  --orange-deep: var(--color-ai-600);
+  --orange-deep: var(--color-ai-700);
   --orange-soft: var(--color-ai-50);
   --orange-line: var(--color-ai-200);
   --celadon: var(--color-brand-600);
@@ -231,13 +231,13 @@
 }
 
 .hero-dot {
-  color: var(--orange);
+  color: var(--orange-deep);
 }
 
 .h1-count {
   display: inline-block;
   margin: 0 2px;
-  color: var(--orange);
+  color: var(--orange-deep);
   font-size: 1.1em;
   font-weight: 600;
   line-height: 0.9;
@@ -494,7 +494,7 @@
 }
 
 .report-stat:first-child strong {
-  color: var(--orange);
+  color: var(--orange-deep);
 }
 
 .report-stat span {

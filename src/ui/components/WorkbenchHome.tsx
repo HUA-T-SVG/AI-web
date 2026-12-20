@@ -256,6 +256,7 @@ export function WorkbenchHome() {
   );
   const reviewItems = useReviewStore((state) => state.items);
   const clarificationHolds = useReviewStore((state) => state.clarificationHolds);
+  const executedVersion = useReviewStore((state) => state.executedVersion);
 
   const [samplePending, setSamplePending] = useState<ScenarioId | null>(null);
   const [sampleError, setSampleError] = useState<string | null>(null);
@@ -280,11 +281,13 @@ export function WorkbenchHome() {
 
   const dataset = workingDataset ?? parseResult?.dataset ?? null;
   const hasData = status === 'ready' && parseResult !== null && dataset !== null;
+  const reviewOpen = reviewItems.length > 0 && executedVersion === null;
   const view = deriveWorkbenchView({
     hasData,
     checksStatus,
     pendingReviewCount: pendingConclusions.length,
     reviewCount: reviewItems.length,
+    reviewOpen,
     appliedSteps,
     dataChanged,
     pendingConclusions,

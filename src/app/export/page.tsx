@@ -22,7 +22,7 @@ export default function ExportPage() {
     <main className="page-shell">
       <PageHeader
         title="报告与导出"
-        description="清洗后数据、处理留痕、等价的 pandas 脚本，都由同一次清洗的动作序列生成，所以脚本结果与界面一致。"
+        description="当前数据、处理留痕、等价的 pandas 脚本，都由同一套处理动作生成，所以脚本结果与界面一致。"
       />
       <div className="space-y-6">
         <ExportPanel />
