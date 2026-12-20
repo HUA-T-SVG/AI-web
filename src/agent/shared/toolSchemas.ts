@@ -1,6 +1,25 @@
 import { z } from 'zod';
 import { checkPlanSchema, clarificationSchema, issueSchema } from './schemas';
 
+const recommendedChartTitle = z
+  .string()
+  .trim()
+  .min(1)
+  .max(60)
+  .describe('图表标题，给用户看，例如「学历分布」「缺失率最高的字段」');
+const recommendedChartReason = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .describe('为什么推荐这张图；只写推荐理由，不要编造图表中的具体数值');
+const recommendedChartColumn = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .describe('列名，必须与数据里的列名完全一致');
+
 /**
  * 工具输入契约。
  *
@@ -76,6 +95,32 @@ export const TOOL_INPUT_SCHEMAS = {
    * 界面的暂停点。所以它必须单独占一步，客户端也刻意不回填结果。
    */
   ask_clarification: clarificationSchema,
+  /**
+   * 推荐一张适合展示的图表。
+   *
+   * 模型只选「图表种类 + 字段」，不生成 ECharts 配置、也不传图表数据。
+   * 浏览器按本轮数据快照计算，数据不出本机；白名单种类让模型只能选择
+   * 产品真正支持的图，而不是自由拼装一个可能误导用户的配置。
+   */
+  recommend_chart: z.discriminatedUnion('kind', [
+    z.strictObject({
+      kind: z.literal('missing-rate').describe('缺失率最高的字段排行，无需指定列'),
+      title: recommendedChartTitle,
+      reason: recommendedChartReason,
+    }),
+    z.strictObject({
+      kind: z.literal('category-distribution').describe('一个分类列/布尔列的取值分布'),
+      column: recommendedChartColumn,
+      title: recommendedChartTitle,
+      reason: recommendedChartReason,
+    }),
+    z.strictObject({
+      kind: z.literal('numeric-distribution').describe('一个数值列的取值分布'),
+      column: recommendedChartColumn,
+      title: recommendedChartTitle,
+      reason: recommendedChartReason,
+    }),
+  ]),
 } as const;
 
 export type ToolName = keyof typeof TOOL_INPUT_SCHEMAS;

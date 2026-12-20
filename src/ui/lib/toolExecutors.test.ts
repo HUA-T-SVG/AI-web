@@ -978,4 +978,52 @@ describe('证据与动作的匹配（P0-1）', () => {
     expect(output.disposition).toBe('needs_clarification');
     expect(output.description).toContain('整行');
   });
+
+  it('recommend_chart 把图表留在本地，只把元信息回填给模型', async () => {
+    const chartDataset: Dataset = {
+      rowCount: 7,
+      columns: [
+        { name: '类别', values: ['甲', '乙', '甲', '甲', '乙', '甲', null] },
+      ],
+    };
+    const result = await executeToolCall(
+      'recommend_chart',
+      {
+        kind: 'category-distribution',
+        column: '类别',
+        title: '类别分布',
+        reason: '看看各类别数量是否均衡',
+      },
+      { dataset: chartDataset, profile: profileDataset(chartDataset) },
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.chart?.labels).toEqual(['甲', '乙']);
+    expect(result.chart?.values).toEqual([4, 2]);
+    expect(JSON.stringify(result.output)).toContain('rendered');
+    expect(JSON.stringify(result.output)).not.toContain('甲');
+    expect(JSON.stringify(result.output)).not.toContain('乙');
+    expect(JSON.stringify(result.output)).not.toContain('4');
+    expect(JSON.stringify(result.output)).not.toContain('2');
+  });
+
+  it('recommend_chart 的列不存在时返回可读的参数错误', async () => {
+    const result = await executeToolCall(
+      'recommend_chart',
+      {
+        kind: 'category-distribution',
+        column: '我编的列',
+        title: '类别分布',
+        reason: '看看各类别数量',
+      },
+      context,
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('推荐图表参数不合法');
+      expect(result.error).toContain('数据里没有名为');
+    }
+  });
 });

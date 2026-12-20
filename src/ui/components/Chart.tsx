@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Download } from 'lucide-react';
 import * as echarts from 'echarts/core';
 import { BarChart, PieChart } from 'echarts/charts';
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import type { EChartsCoreOption } from 'echarts/core';
+import { Button } from '@/ui/components/base/Button';
 
 /**
  * 全项目**唯一**的 ECharts 入口。
@@ -34,6 +36,8 @@ export interface ChartProps {
   ariaLabel: string;
   /** 同页多张图时用来区分容器；默认沿用旧的 `chart`。 */
   testId?: string;
+  /** 提供后显示本地导出 PNG 按钮；文件名必须已带 .png。 */
+  downloadFileName?: string;
   /** 高度类名，默认 240px */
   className?: string;
   /** 空数据时的提示。没有数据时**不画空坐标系** —— 那看起来像「指标为 0」 */
@@ -41,9 +45,18 @@ export interface ChartProps {
   isEmpty?: boolean;
 }
 
-export function Chart({ option, ariaLabel, testId, className, emptyHint, isEmpty }: ChartProps) {
+export function Chart({
+  option,
+  ariaLabel,
+  testId,
+  downloadFileName,
+  className,
+  emptyHint,
+  isEmpty,
+}: ChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -52,6 +65,7 @@ export function Chart({ option, ariaLabel, testId, className, emptyHint, isEmpty
     const chart = echarts.init(element);
     chartRef.current = chart;
     chart.setOption({ color: CHART_PALETTE, ...option });
+    setReady(true);
 
     // 容器宽度变化（侧栏折叠、窗口缩放）时要重算尺寸，否则图会留在旧宽度上
     const observer = new ResizeObserver(() => chart.resize());
@@ -61,6 +75,7 @@ export function Chart({ option, ariaLabel, testId, className, emptyHint, isEmpty
       observer.disconnect();
       chart.dispose();
       chartRef.current = null;
+      setReady(false);
     };
   }, [option, isEmpty]);
 
@@ -74,7 +89,7 @@ export function Chart({ option, ariaLabel, testId, className, emptyHint, isEmpty
     );
   }
 
-  return (
+  const canvas = (
     <div
       ref={containerRef}
       role="img"
@@ -82,5 +97,37 @@ export function Chart({ option, ariaLabel, testId, className, emptyHint, isEmpty
       className={className ?? 'h-60 w-full'}
       data-testid={testId ?? 'chart'}
     />
+  );
+
+  if (!downloadFileName) return canvas;
+
+  return (
+    <div className="space-y-2">
+      {canvas}
+      <div className="flex justify-end">
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!ready}
+          onClick={() => {
+            const chart = chartRef.current;
+            if (chart === null) return;
+            const link = document.createElement('a');
+            link.href = chart.getDataURL({
+              type: 'png',
+              pixelRatio: 2,
+              backgroundColor: '#ffffff',
+            });
+            link.download = downloadFileName;
+            document.body.append(link);
+            link.click();
+            link.remove();
+          }}
+        >
+          <Download className="h-4 w-4" aria-hidden="true" />
+          下载 PNG
+        </Button>
+      </div>
+    </div>
   );
 }

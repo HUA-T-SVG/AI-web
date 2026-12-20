@@ -14,6 +14,11 @@ import { isEditableAction, validateReviewAction } from './actionParams';
 import { validateEvidenceAction } from './actionEvidence';
 import { confirmedValueMeaning, ruleRelationship, summarizeBatchPolicy, type BatchPolicy } from './batchPolicy';
 import { missingCodePolicyError, validateBatchAction } from './batchAction';
+import {
+  buildRecommendedChart,
+  type RecommendChartInput,
+  type RecommendedChart,
+} from './recommendedCharts';
 import type { z } from 'zod';
 
 export interface ToolContext {
@@ -35,7 +40,9 @@ export interface ToolContext {
   submittedIssueCount?: number;
 }
 
-export type ToolResult = { ok: true; output: unknown } | { ok: false; error: string };
+export type ToolResult =
+  | { ok: true; output: unknown; chart?: RecommendedChart }
+  | { ok: false; error: string };
 
 const missingMeaningQuestion = {
   questions: [{ question: '这个编码在本批数据中表示缺失，还是有效值？请核对数据字典或原始记录。',
@@ -98,7 +105,10 @@ export async function executeToolCall(
 
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: `工具「${name}」的输入不符合约定：${parsed.error.message}` };
+    const prefix = name === 'recommend_chart'
+      ? '推荐图表参数不合法：'
+      : `工具「${name}」的输入不符合约定：`;
+    return { ok: false, error: `${prefix}${parsed.error.message}` };
   }
 
   const knownColumnNames = new Set(context.dataset.columns.map((column) => column.name));
@@ -442,6 +452,29 @@ export async function executeToolCall(
       return {
         ok: false,
         error: 'ask_clarification 由界面直接呈现给用户回答，不在工具执行器里执行。',
+      };
+    }
+
+    case 'recommend_chart': {
+      const built = buildRecommendedChart(
+        parsed.data as RecommendChartInput,
+        context.dataset,
+        context.profile,
+      );
+      if (!built.ok) return { ok: false, error: `推荐图表参数不合法：${built.error}` };
+      const chart = built.chart;
+      return {
+        ok: true,
+        chart,
+        // 图表数据只留在浏览器里；回给模型的只有「已渲染」与用户可见的标题/列名，
+        // 这样工具结果不会成为原始取值或分箱计数的出站通道。
+        output: {
+          rendered: true,
+          kind: chart.kind,
+          title: chart.title,
+          ...(chart.column === undefined ? {} : { column: chart.column }),
+          note: '图表已在本机按本轮数据生成；工具不返回图表中的数值，请不要编造。',
+        },
       };
     }
   }

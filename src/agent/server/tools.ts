@@ -66,4 +66,13 @@ ${availableChecks}
       '每轮最多问 1 次；用户跳过时按现有信息继续并调低 confidence。摘要里已有的信息不要重复问。',
     inputSchema: TOOL_INPUT_SCHEMAS.ask_clarification,
   },
+  recommend_chart: {
+    description:
+      '当用户明确要求推荐图表或可视化时，推荐一张适合展示的图。只传图表种类、需要的列名、标题和推荐理由；' +
+      '不要传具体数值、样例或 ECharts 配置 —— 浏览器会按本轮数据在本地绘制。' +
+      '可选种类：missing-rate（缺失率排行，不需要 column）、category-distribution（分类/布尔列的取值分布，需要 column）、' +
+      'numeric-distribution（数值列的分箱分布，需要 column）。每次调用一张，最多推荐 3 张；' +
+      '正常质量分析仍先完成检查和问题提交，图表不能替代检查结论。没有明确要求时不要主动调用。',
+    inputSchema: TOOL_INPUT_SCHEMAS.recommend_chart,
+  },
 } as const;

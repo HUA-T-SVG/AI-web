@@ -309,6 +309,9 @@ describe('工具部分的文案', () => {
     expect(presentToolError('本轮已提交 8 条问题（上限）。').kind).toBe(
       'recoverable',
     );
+    expect(
+      presentToolError('推荐图表参数不合法：「成绩」的类型是「number」，不能作为分类分布图。').kind,
+    ).toBe('recoverable');
     // 真中断 / 没有原因时仍按失败呈现，并给出兜底文案
     expect(presentToolError('上一次分析在这里中断了').kind).toBe('failure');
     expect(presentToolError(undefined).detail).toContain('未给出原因');

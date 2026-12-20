@@ -504,6 +504,105 @@ test.describe('AI 分析 · 入口与前置条件', () => {
   });
 });
 
+test.describe('AI 推荐图表', () => {
+  test('模型调用 recommend_chart 后，在对话里渲染图表并可下载 PNG', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+
+    let call = 0;
+    await page.route('**/api/agent', async (route) => {
+      call += 1;
+      const first = [
+        { type: 'start', messageId: 'msg-chart' },
+        { type: 'start-step' },
+        ...textStep('chart-text-1', '我先给你推荐一张能看出缺失集中位置的图。'),
+        {
+          type: 'tool-input-available',
+          toolCallId: 'chart-1',
+          toolName: 'recommend_chart',
+          input: {
+            kind: 'missing-rate',
+            title: '缺失率最高的字段',
+            reason: '快速定位缺失集中的字段',
+          },
+        },
+        {
+          type: 'tool-input-available',
+          toolCallId: 'chart-2',
+          toolName: 'recommend_chart',
+          input: {
+            kind: 'category-distribution',
+            column: '班级',
+            title: '班级分布',
+            reason: '查看各班人数是否均衡',
+          },
+        },
+        {
+          type: 'tool-input-available',
+          toolCallId: 'chart-3',
+          toolName: 'recommend_chart',
+          input: {
+            kind: 'numeric-distribution',
+            column: '年龄',
+            title: '年龄分布',
+            reason: '查看年龄集中在哪些区间',
+          },
+        },
+        { type: 'finish-step' },
+        { type: 'finish' },
+      ];
+      const second = [
+        { type: 'start', messageId: 'msg-chart' },
+        { type: 'start-step' },
+        ...textStep('chart-text-2', '这张图在本机生成，不包含任何图表数值外传。'),
+        { type: 'finish-step' },
+        { type: 'finish' },
+      ];
+      await route.fulfill({
+        status: 200,
+        headers: SSE_HEADERS,
+        body: uiMessageStream(call === 1 ? first : second),
+      });
+    });
+
+    await importFixture(page, 'chart-friendly.csv');
+    await page.getByTestId('sidebar').getByRole('link', { name: 'AI 分析' }).click();
+    await expect(page).toHaveURL(/\/analysis$/);
+    await page.getByRole('button', { name: '全面检查并推荐图表' }).click();
+    await page.getByRole('button', { name: '开始分析' }).click();
+
+    const cards = page.getByTestId('recommended-chart-card');
+    await expect(cards).toHaveCount(3);
+    const card = cards.filter({ hasText: '缺失率最高的字段' }).first();
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('缺失率最高的字段');
+    await expect(card).toContainText('快速定位缺失集中的字段');
+    await expect(page.locator('[data-testid="recommended-chart-card"][data-chart-kind="category-distribution"]'))
+      .toBeVisible();
+    await expect(page.locator('[data-testid="recommended-chart-card"][data-chart-kind="numeric-distribution"]'))
+      .toBeVisible();
+    await expect(page.getByTestId('recommended-chart')).toHaveCount(3);
+    await expect(page.getByTestId('recommended-chart').first()).toHaveAttribute(
+      'aria-label',
+      /缺失率图/,
+    );
+
+    const downloadButton = card.getByRole('button', { name: '下载 PNG' });
+    await expect(downloadButton).toBeEnabled();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      downloadButton.click(),
+    ]);
+    expect(download.suggestedFilename()).toBe('缺失率最高的字段.png');
+    const bytes = readFileSync((await download.path())!);
+    expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+
+    expect(errors, `控制台出现错误：\n${errors.join('\n')}`).toEqual([]);
+  });
+});
+
 test.describe('AI 分析 · 导航', () => {
   test('侧边栏里「AI 分析」已不再是禁用态', async ({ page }) => {
     await page.goto('/import');
