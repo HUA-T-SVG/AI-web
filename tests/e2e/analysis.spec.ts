@@ -859,6 +859,7 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
 
     await page.getByRole('button', { name: /执行清洗/ }).click();
     await expect(page.getByTestId('cleaning-outcome')).toContainText('已应用 1 条动作');
+    await expect(page.getByRole('heading', { name: '清洗已执行，可以去看报告了。' })).toBeVisible();
     // 原建议只归并「研究生→硕士」1 格；改后的第二组又归并「本科在读→本科」1 格
     await expect(page.getByTestId('cleaning-outcome')).toContainText('改动 2 个单元格');
 
@@ -1170,9 +1171,13 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
 
     await page.getByRole('button', { name: /执行清洗/ }).click();
     await expect(page.getByTestId('cleaning-outcome')).toContainText('已应用 2 条动作');
+    // 两条都是只记录人工判断、改动 0 格：不能把标题和上下文写成「清洗已执行 / 清洗后数据」。
+    await expect(page.getByRole('heading', { name: '处理动作已记录，可以去看报告了。' })).toBeVisible();
 
     await page.getByTestId('sidebar').getByRole('link', { name: '质量检查' }).click();
     await expect(page).toHaveURL(/\/check$/);
+    await expect(page.getByTestId('data-context')).toContainText('原始数据 · 已记录决定');
+    await expect(page.getByTestId('data-context')).not.toContainText('清洗后数据');
 
     const issueCard = (title: string) =>
       page.getByTestId('issue-card').filter({ hasText: title });

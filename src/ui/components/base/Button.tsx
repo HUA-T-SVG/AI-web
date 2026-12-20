@@ -22,7 +22,9 @@ export const buttonStyles = cva(
         secondary:
           'border border-line bg-surface text-ink hover:border-line-strong hover:bg-[#faf8f5]',
         ghost: 'text-ink-muted hover:bg-[#f5f1eb] hover:text-ink',
-        ai: 'bg-ai-500 text-white shadow-[0_12px_24px_rgba(255,105,0,0.22)] hover:bg-ai-600 active:bg-ai-700',
+        // 白字在 ai-500 上只有 2.89:1；AI 主操作改用 ai-700（白字 4.53:1），
+        // 亮橙只留给状态点、图标与图表这类不承载正文的颜色。
+        ai: 'bg-ai-700 text-white shadow-[0_12px_24px_rgba(169,67,0,0.2)] hover:bg-ai-800 active:bg-ai-900',
         danger: 'bg-danger-700 text-white hover:bg-danger-600',
       },
       size: {

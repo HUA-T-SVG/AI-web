@@ -14,6 +14,7 @@ function input(overrides: Partial<WorkbenchViewInput> = {}): WorkbenchViewInput 
     pendingReviewCount: 0,
     reviewCount: 0,
     appliedSteps: 0,
+    dataChanged: false,
     pendingConclusions: conclusions,
     ...overrides,
   };
@@ -37,30 +38,43 @@ describe('deriveWorkbenchView', () => {
       secondLine: '等你确认。',
     });
     expect(view?.statusLabel).toBe('待确认');
+    expect(view?.statusTone).toBe('pending');
     expect(view?.primaryAction).toEqual({ label: '继续确认 3 条问题', href: '/analysis' });
     expect(view?.secondaryAction).toEqual({ label: '查看报告预览', href: '/export' });
     expect(view?.stats).toEqual({ pending: 3, conclusions: 4, applied: 0 });
     expect(view?.conclusions.map((item) => item.id)).toEqual(['a', 'b']);
   });
 
-  it('结论都处理完但还没执行清洗时，引导回审阅与执行', () => {
+  it('结论已生成但还没执行清洗时，引导回审阅与执行且不说“都已处理完”', () => {
     const view = deriveWorkbenchView(
       input({ pendingReviewCount: 0, reviewCount: 2, appliedSteps: 0 }),
     );
 
     expect(view?.statusLabel).toBe('待收尾');
+    expect(view?.statusTone).toBe('pending');
+    expect(view?.headline).toEqual({ before: '本轮结论已生成，', count: null, after: '等你查看。' });
     expect(view?.primaryAction).toEqual({ label: '查看审阅与执行', href: '/analysis' });
     expect(view?.secondaryAction).toEqual({ label: '查看报告预览', href: '/export' });
   });
 
   it('执行过清洗后，主按钮改为查看报告与导出', () => {
     const view = deriveWorkbenchView(
-      input({ pendingReviewCount: 0, reviewCount: 2, appliedSteps: 1 }),
+      input({ pendingReviewCount: 0, reviewCount: 2, appliedSteps: 1, dataChanged: true }),
     );
 
     expect(view?.statusLabel).toBe('已执行');
+    expect(view?.statusTone).toBe('done');
     expect(view?.primaryAction).toEqual({ label: '查看报告与导出', href: '/export' });
     expect(view?.secondaryAction).toEqual({ label: '查看检查结果', href: '/check' });
+
+    // 接受了两条「仅记录人工判断」的建议时 steps>0 但数据没变，不能写成清洗已执行。
+    const recordedOnly = deriveWorkbenchView(
+      input({ pendingReviewCount: 0, reviewCount: 2, appliedSteps: 2, dataChanged: false }),
+    );
+    expect(recordedOnly?.statusLabel).toBe('已记录');
+    expect(recordedOnly?.headline.before).toBe('处理动作已记录，');
+    expect(recordedOnly?.description).toContain('没有实际改动');
+    expect(recordedOnly?.primaryAction).toEqual({ label: '查看报告与导出', href: '/export' });
   });
 
   it('检查完成但没有 AI 结论时，先去质量检查；检查失败时明说再试', () => {
@@ -81,5 +95,7 @@ describe('deriveWorkbenchView', () => {
 
     const running = deriveWorkbenchView(input({ checksStatus: 'running' }));
     expect(running?.statusLabel).toBe('检查中');
+    expect(running?.headline.after).toBe('正在检查。');
+    expect(running?.primaryAction).toEqual({ label: '查看检查进度', href: '/check' });
   });
 });

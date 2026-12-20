@@ -12,6 +12,7 @@ import {
   canReviewComparison,
   confirmedEntriesOf,
   isVerifiableItem,
+  pendingCleaningItems,
   reviewHeldByClarification,
   reviewPolicyIsCurrent,
   useReviewStore,
@@ -606,7 +607,7 @@ export function IssueReview({
   if (items.length === 0) return null;
 
   const cleaningItems = items.filter((item) => canReviewCleaning(item) && !heldIds.has(item.id));
-  const pending = cleaningItems.filter((item) => item.decision === 'pending').length;
+  const pending = pendingCleaningItems(items, clarificationHolds).length;
   const handled = cleaningItems.length - pending;
   const optionalComparisons = items.filter((item) => !canReviewCleaning(item) &&
     !heldIds.has(item.id) && canReviewComparison(item, runCodes)).length;

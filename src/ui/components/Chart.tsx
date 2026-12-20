@@ -28,7 +28,7 @@ import { Button } from '@/ui/components/base/Button';
 echarts.use([BarChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
 
 /** 与设计令牌同一套语义色，避免每张图各挑一套颜色。 */
-export const CHART_PALETTE = ['#0e6257', '#1f9382', '#3eae9a', '#dc6803', '#d92d20', '#175cd3', '#72c9b8'];
+export const CHART_PALETTE = ['#20554a', '#2f7d6e', '#3f8c7e', '#dc6803', '#d92d20', '#175cd3', '#8bc7bb'];
 
 export interface ChartProps {
   option: EChartsCoreOption;

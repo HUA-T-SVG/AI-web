@@ -157,6 +157,26 @@ export function reviewHeldByClarification(
 }
 
 /**
+ * 当前真正等用户确认的清洗建议。
+ *
+ * 仅展示、待核对、缺少同轮本地依据、被追问锁定，以及已经决定过的条目都不算。
+ * 空态、右栏和工作台若各自按 `decision === 'pending'` 数，会把「仅展示」也算成
+ * 待确认，给出一个审阅区里根本不存在的「确认」按钮 —— 这里作为唯一口径。
+ */
+export function pendingCleaningItems(
+  items: readonly ReviewItem[], clarificationHolds: readonly (readonly string[])[] = [],
+): ReviewItem[] {
+  return items.filter((item) => canReviewCleaning(item) && item.decision === 'pending' &&
+    !reviewHeldByClarification(item, items, clarificationHolds));
+}
+
+export function pendingCleaningCount(
+  items: readonly ReviewItem[], clarificationHolds: readonly (readonly string[])[] = [],
+): number {
+  return pendingCleaningItems(items, clarificationHolds).length;
+}
+
+/**
  * 哪些条目可以「人工核对」：是结论、但当前没有可执行清洗动作（缺依据、口径待定或被追问锁定）。
  * 「仅展示」不需要核对；已执行过的条目不再让人改标记。
  */
