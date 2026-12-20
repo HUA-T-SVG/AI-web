@@ -292,7 +292,7 @@ function IssueCard({ item, dataset, dataVersion, runVersion, historical, ruleCha
   };
 
   return (
-    <li className="rounded-lg border border-line bg-surface p-3">
+    <li className="rounded-[20px] bg-[#faf8f5] p-4">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={severity.tone}>{severity.label}</Badge>
         <p className="min-w-0 flex-1 text-sm font-medium text-ink">
@@ -463,7 +463,7 @@ function ManualVerifyRow({ item, disabled }: { item: ReviewItem; disabled: boole
   const [note, setNote] = useState(item.verified?.note ?? '');
   const title = item.evidence?.check?.title ?? `待核对：${item.issue.title}`;
   return (
-    <li className="rounded-lg border border-line bg-surface p-3" data-testid="manual-verify-item">
+    <li className="rounded-[20px] bg-[#faf8f5] p-4" data-testid="manual-verify-item">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 text-sm font-medium text-ink [overflow-wrap:anywhere]">{title}</p>
         {item.verified ? <Badge tone="success">已核对</Badge> : <Badge tone="medium">待核对</Badge>}

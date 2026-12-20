@@ -17,7 +17,7 @@ async function openAnalysisAndAsk(page: Page, handler: (route: Route) => Promise
   await importFixture(page);
   await page.getByTestId('sidebar').getByRole('link', { name: 'AI 分析' }).click();
   await expect(page).toHaveURL(/\/analysis$/);
-  await page.getByPlaceholder(/这份问卷数据/).fill('请分析这份数据');
+  await page.getByPlaceholder(/这份数据，有什么问题/).fill('请分析这份数据');
   await page.getByRole('button', { name: '开始分析' }).click();
   return page.getByTestId('llm-error');
 }

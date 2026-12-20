@@ -45,7 +45,7 @@ export function Notice({
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
       data-testid={testId}
-      className={cn('flex items-start gap-3 rounded-lg border px-4 py-3', style.box, className)}
+      className={cn('flex items-start gap-3 rounded-2xl border px-4 py-3', style.box, className)}
     >
       <style.Icon className={cn('mt-0.5 h-4 w-4 shrink-0', style.icon)} aria-hidden="true" />
       <div className="min-w-0 text-sm leading-relaxed">

@@ -16,6 +16,7 @@ describe('导航配置', () => {
     const available = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.available);    // `/rules` 在 Task 7、`/export` 在 Task 9 接通之后解禁 —— 这份清单是
     // 「界面上声称能用的功能」的清单，新增一项就是在声称它可用
     expect(available.map((i) => i.href).sort()).toEqual([
+      '/',
       '/analysis',
       '/check',
       '/export',
@@ -64,6 +65,7 @@ describe('isActivePath', () => {
 
 describe('nextRouteAfter（空闲预取的目标）', () => {
   it('按业务顺序给下一站', () => {
+    expect(nextRouteAfter('/')).toBe('/import');
     expect(nextRouteAfter('/import')).toBe('/check');
     expect(nextRouteAfter('/check')).toBe('/analysis');
     expect(nextRouteAfter('/analysis')).toBe('/export');

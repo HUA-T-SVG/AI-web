@@ -276,9 +276,14 @@ test.describe('质量检查', () => {
 });
 
 test.describe('导航', () => {
-  test('根路径进入数据导入', async ({ page }) => {
+  test('根路径进入工作台', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveURL(/\/import$/);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByTestId('workbench')).toBeVisible();
+    await expect(page.getByRole('link', { name: '导入数据', exact: true })).toHaveAttribute(
+      'href',
+      '/import',
+    );
   });
 
   test('当前导航项被标记为 aria-current', async ({ page }) => {

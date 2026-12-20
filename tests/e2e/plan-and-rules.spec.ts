@@ -267,7 +267,7 @@ async function importThenOpenAnalysis(page: Page) {
 
 /** 发一条消息，并指定「跑到哪一步才算这一轮结束」 */
 async function analyze(page: Page, until: RegExp) {
-  await page.getByPlaceholder(/这份问卷数据/).fill('这份数据有什么问题');
+  await page.getByPlaceholder(/这份数据，有什么问题/).fill('这份数据有什么问题');
   await page.getByRole('button', { name: '开始分析' }).click();
   await expect(page.getByText(until).last()).toBeVisible();
 }

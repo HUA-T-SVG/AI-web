@@ -70,7 +70,7 @@ test('真实跑通一次完整分析', async ({ page }) => {
   await page.getByTestId('sidebar').getByRole('link', { name: 'AI 分析' }).click();
 
   await page
-    .getByPlaceholder(/这份问卷数据/)
+    .getByPlaceholder(/这份数据，有什么问题/)
     .fill('只跑一次检查，然后提交 1 条问题即可，各项都写得简短一些。');
   await page.getByRole('button', { name: '开始分析' }).click();
 

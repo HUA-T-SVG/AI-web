@@ -11,16 +11,17 @@ import { cn } from '@/ui/lib/cn';
  * 不该因为分不清红绿就漏掉严重度。
  */
 const badgeStyles = cva(
-  'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium leading-5',
+  'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-5',
   {
     variants: {
       tone: {
-        neutral: 'border-line bg-canvas text-ink-muted',
-        brand: 'border-brand-200 bg-brand-50 text-brand-800',
-        high: 'border-danger-200 bg-danger-50 text-danger-700',
-        medium: 'border-warning-200 bg-warning-50 text-warning-700',
-        low: 'border-info-200 bg-info-50 text-info-700',
-        success: 'border-success-200 bg-success-50 text-success-700',
+        neutral: 'bg-[#f4f1ec] text-ink-muted',
+        brand: 'bg-brand-50 text-brand-800',
+        high: 'bg-danger-50 text-danger-700',
+        medium: 'bg-warning-50 text-warning-700',
+        low: 'bg-info-50 text-info-700',
+        success: 'bg-success-50 text-success-700',
+        ai: 'bg-ai-50 text-ai-700',
       },
     },
     defaultVariants: { tone: 'neutral' },

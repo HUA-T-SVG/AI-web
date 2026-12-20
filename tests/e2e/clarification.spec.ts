@@ -157,7 +157,7 @@ async function mock(page: Page, options: { budgetAfterPlan?: boolean } = {}) {
 async function open(page: Page) {
   await importFixture(page);
   await page.getByTestId('sidebar').getByRole('link', { name: 'AI 分析' }).click();
-  await page.getByPlaceholder(/这份问卷数据/).fill('这份数据有什么问题');
+  await page.getByPlaceholder(/这份数据，有什么问题/).fill('这份数据有什么问题');
   await page.getByRole('button', { name: '开始分析' }).click();
 }
 
@@ -172,7 +172,7 @@ test('追问 → 面板作答 → tool-result 回填 → 续跑并提交问题',
   const panel = page.getByTestId('clarification-panel');
   await expect(panel).toBeVisible();
   // 等待期禁输入：用户一旦发出新消息，回答就回填不上
-  await expect(page.getByPlaceholder(/这份问卷数据/)).toBeDisabled();
+  await expect(page.getByPlaceholder(/这份数据，有什么问题/)).toBeDisabled();
   // 其它发送入口同样必须禁用：计划面板的按钮发的是**用户消息**，点一下追问就作废
   await expect(page.getByRole('button', { name: '按此计划执行' })).toBeDisabled();
   // Review Focus 2：暂停不能被误判成「卡住」

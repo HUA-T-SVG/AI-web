@@ -1,4 +1,4 @@
-import { BookOpen, FileOutput, FolderInput, ScanSearch, Sparkles, type LucideIcon } from 'lucide-react';
+import { BookOpen, FileOutput, FolderInput, LayoutGrid, ScanSearch, Sparkles, type LucideIcon } from 'lucide-react';
 import { cn } from '@/ui/lib/cn';
 
 export interface NavItem {
@@ -21,6 +21,10 @@ export interface NavGroup {
  * 侧边栏与端到端测试都从这里读，避免两处各写一份而漂移。
  */
 export const NAV_GROUPS: NavGroup[] = [
+  {
+    title: '总览',
+    items: [{ href: '/', label: '工作台', icon: LayoutGrid, available: true }],
+  },
   {
     title: '数据处理',
     items: [
@@ -51,6 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
  * 映射保持显式，避免用「导航顺序」去猜业务顺序。
  */
 const NEXT_ROUTE_AFTER: Readonly<Record<string, string>> = {
+  '/': '/import',
   '/import': '/check',
   '/check': '/analysis',
   '/analysis': '/export',
@@ -82,10 +87,10 @@ export function isActivePath(itemHref: string, pathname: string): boolean {
  */
 export function navLinkClassName(active: boolean, className?: string): string {
   return cn(
-    'relative flex items-center gap-2.5 rounded-lg text-sm transition-colors',
+    'relative flex items-center gap-2.5 rounded-[14px] text-sm transition-colors',
     active
-      ? 'bg-brand-50 font-medium text-brand-800'
-      : 'text-ink-muted hover:bg-canvas hover:text-ink',
+      ? 'bg-ink font-medium text-white shadow-[0_10px_20px_rgba(20,20,20,0.14)]'
+      : 'text-ink-muted hover:bg-[#f8f5f0] hover:text-ink',
     className,
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from 'ai';
 import type { CheckPlan, Clarification, Issue } from '@/agent/shared/schemas';
@@ -9,7 +10,7 @@ import { normalizeLlmError } from '@/agent/shared/errors';
 import { buildDataSummary } from '@/agent/shared/summary';
 import { buildConfirmedPlanInstruction, buildSummaryBlock, SUMMARY_CLOSE, SUMMARY_OPEN } from '@/agent/shared/prompt';
 import type { Dataset, DatasetProfile, RangeRule } from '@/core';
-import { Check, Circle } from 'lucide-react';
+import { Copy, Layers, ScanSearch, ShieldCheck, Sparkles } from 'lucide-react';
 import { executeToolCall } from '@/ui/lib/toolExecutors';
 import {
   dedupeParts,
@@ -42,8 +43,7 @@ import { CheckPlanPanel } from '@/ui/components/CheckPlanPanel';
 import { IssueReview } from '@/ui/components/IssueReview';
 import { RecommendedChartCard } from '@/ui/components/RecommendedChartCard';
 import { Badge } from '@/ui/components/base/Badge';
-import { Button } from '@/ui/components/base/Button';
-import { Card, CardBody, CardHeader, CardTitle } from '@/ui/components/base/Card';
+import { Button, buttonStyles } from '@/ui/components/base/Button';
 import { Notice } from '@/ui/components/base/Notice';
 import { Spinner } from '@/ui/components/base/Spinner';
 import { cn } from '@/ui/lib/cn';
@@ -64,11 +64,11 @@ type SupportedTool = (typeof SUPPORTED_TOOLS)[number];
 
 /** 首次进入时的意图入口：点一下填进输入框，不替用户直接发送 */
 const QUICK_INTENTS = [
-  '全面检查这份数据',
-  '重点检查缺失与重复',
-  '有没有需要归并的同义写法',
-  '全面检查并推荐图表',
-];
+  { label: '全面检查', prompt: '全面检查这份数据', icon: ScanSearch, ai: false },
+  { label: '缺失与重复', prompt: '重点检查缺失与重复', icon: Layers, ai: false },
+  { label: '同义写法', prompt: '有没有需要归并的同义写法', icon: Copy, ai: false },
+  { label: '推荐图表', prompt: '全面检查并推荐图表', icon: Sparkles, ai: true },
+] as const;
 
 function isSupportedTool(name: string): name is SupportedTool {
   return (SUPPORTED_TOOLS as readonly string[]).includes(name);
@@ -99,12 +99,16 @@ interface ToolPartView {
  * 缺失率、取值范围这类统计量，没有一条原始记录。这既是隐私承诺的证据，
  * 也是演示时最有说服力的一处。
  */
-function TextPart({ text }: { text: string }) {
+function TextPart({ text, onDark = false }: { text: string; onDark?: boolean }) {
   const start = text.indexOf(SUMMARY_OPEN);
   const end = text.indexOf(SUMMARY_CLOSE);
 
   if (start === -1 || end === -1) {
-    return <p className="whitespace-pre-wrap text-sm text-ink">{text}</p>;
+    return (
+      <p className={cn('whitespace-pre-wrap text-sm leading-relaxed', onDark ? 'text-white' : 'text-ink')}>
+        {text}
+      </p>
+    );
   }
 
   const question = text.slice(0, start).trim();
@@ -112,16 +116,102 @@ function TextPart({ text }: { text: string }) {
 
   return (
     <>
-      <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{question}</p>
-      <details className="mt-1 rounded-lg border border-line px-2 py-1.5">
-        <summary className="cursor-pointer text-xs text-ink-muted max-md:min-h-11">
+      <p className={cn('whitespace-pre-wrap text-sm leading-relaxed', onDark ? 'text-white' : 'text-ink')}>
+        {question}
+      </p>
+      <details
+        className={cn(
+          'mt-2 rounded-2xl px-3 py-2',
+          onDark ? 'border border-white/10 bg-white/[0.06]' : 'border border-line bg-canvas/60',
+        )}
+      >
+        <summary
+          className={cn(
+            'cursor-pointer text-[11px] max-md:min-h-11',
+            onDark ? 'text-white/60' : 'text-ink-muted',
+          )}
+        >
           本次发给模型的摘要（只有统计量，个人标识字段原文已隐藏）
         </summary>
-        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap font-sans text-[11px] leading-relaxed text-ink-muted">
+        <pre
+          className={cn(
+            'mt-2 overflow-x-auto whitespace-pre-wrap font-sans text-[11px] leading-relaxed',
+            onDark ? 'text-white/55' : 'text-ink-muted',
+          )}
+        >
           {block}
         </pre>
       </details>
     </>
+  );
+}
+
+function SummaryPreview({ summaryPreview }: { summaryPreview: string }) {
+  return (
+    <details className="rounded-2xl border border-line bg-canvas/60 px-3.5 py-2.5">
+      <summary className="cursor-pointer text-[11px] font-medium text-ink max-md:min-h-11">
+        本次会发送的摘要（只有统计量，不含行级记录）
+      </summary>
+      <p className="mt-2 text-[11px] leading-relaxed text-ink-muted">
+        包含列名、类型、缺失率、唯一值数与普通类别列取值（最多 20 项/列）；姓名、学号、联系方式等疑似个人信息字段只发取值个数，原文不出本机。
+      </p>
+      <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap text-[11px] leading-relaxed text-ink-muted">
+        {summaryPreview}
+      </pre>
+    </details>
+  );
+}
+
+function AnalysisStepper({ phaseIndex, busy }: { phaseIndex: number; busy: boolean }) {
+  return (
+    <div className="overflow-x-auto pb-1">
+      <ol className="relative grid min-w-[620px] grid-cols-6" aria-label="分析步骤">
+        <span
+          className="pointer-events-none absolute left-[5px] right-[5px] top-[5px] h-px bg-line"
+          aria-hidden="true"
+        />
+        <span
+          className="pointer-events-none absolute left-[5px] top-[5px] h-px bg-[#8e887e]"
+          style={{ width: `${(phaseIndex / (PHASES.length - 1)) * 100}%` }}
+          aria-hidden="true"
+        />
+        {PHASES.map((item, index) => {
+          const state = index < phaseIndex ? 'done' : index === phaseIndex ? 'active' : 'pending';
+          return (
+            <li
+              key={item.id}
+              aria-current={state === 'active' ? 'step' : undefined}
+              className="relative z-10 flex min-w-0 flex-col gap-2 pr-2"
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'h-[11px] w-[11px] rounded-full border',
+                  state === 'done'
+                    ? 'border-brand-600 bg-brand-600'
+                    : state === 'active'
+                      ? 'border-ai-500 bg-ai-500 shadow-[0_0_0_3px_#f6f4f0,0_0_0_6px_rgba(255,105,0,0.12)]'
+                      : 'border-line-strong bg-canvas shadow-[0_0_0_3px_#f6f4f0]',
+                  busy && state === 'active' ? 'animate-pulse' : '',
+                )}
+              />
+              <span
+                className={cn(
+                  'truncate text-[11px] leading-none',
+                  state === 'active'
+                    ? 'font-semibold text-ink'
+                    : state === 'done'
+                      ? 'text-ink-muted'
+                      : 'text-ink-muted/70',
+                )}
+              >
+                {item.label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -140,7 +230,7 @@ function ToolPart({
     return chart ? (
       <RecommendedChartCard chart={chart} />
     ) : (
-      <p className="rounded-lg bg-canvas px-3 py-2 text-xs text-ink-muted">
+      <p className="rounded-2xl bg-canvas px-3.5 py-2.5 text-xs text-ink-muted">
         图表数据只保留在当前浏览器会话中；请让 AI 重新推荐一次。
       </p>
     );
@@ -159,7 +249,7 @@ function ToolPart({
   switch (part.state) {
     case 'input-streaming':
       return (
-        <p className="flex items-center gap-2 text-xs text-ink-muted">
+        <p className="flex w-fit items-center gap-2 rounded-full bg-canvas/70 px-3 py-1.5 text-[11px] text-ink-muted">
           <Spinner />
           {label}…
         </p>
@@ -168,10 +258,14 @@ function ToolPart({
       // 追问的 input-available 是暂停点，等的是人不是机器 —— 转圈会让用户
       // 以为是程序在忙，而实际上界面在等他输入
       if (part.type === 'tool-ask_clarification' || waiting) {
-        return <p className="text-xs text-ink-muted">{label} · 已向你提问，等待回答</p>;
+        return (
+          <p className="w-fit rounded-full bg-ai-50 px-3 py-1.5 text-[11px] text-ai-700">
+            {label} · 已向你提问，等待回答
+          </p>
+        );
       }
       return (
-        <p className="flex items-center gap-2 text-xs text-ink-muted">
+        <p className="flex w-fit items-center gap-2 rounded-full bg-canvas/70 px-3 py-1.5 text-[11px] text-ink-muted">
           <Spinner />
           {label}…
         </p>
@@ -182,7 +276,7 @@ function ToolPart({
           ? (part.output as { count: number }).count
           : null;
       return (
-        <p className="rounded-lg bg-canvas px-3 py-2 text-xs text-ink-muted">
+        <p className="w-fit rounded-full bg-canvas/70 px-3 py-1.5 text-[11px] text-ink-muted">
           {label} · 完成
           {count === null ? '' : `，发现 ${count} 条问题`}
           {submittedTitle === null ? '' : `：${submittedTitle}`}
@@ -197,27 +291,30 @@ function ToolPart({
         return (
           <p
             data-testid="tool-error-recoverable"
-            className="rounded-lg bg-warning-50 px-3 py-2 text-xs text-warning-700"
+            className="rounded-2xl border border-warning-200/70 bg-warning-50 px-3.5 py-2.5 text-xs leading-relaxed text-warning-700"
           >
             {label} · 已拦截（参数不合法，模型会自动纠正）：{error.detail}
           </p>
         );
       }
       return (
-        <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-xs text-danger-700">
+        <p
+          role="alert"
+          className="rounded-2xl border border-danger-200/70 bg-danger-50 px-3.5 py-2.5 text-xs leading-relaxed text-danger-700"
+        >
           {label} · 失败：{error.detail}
         </p>
       );
     }
     case 'output-denied':
       return (
-        <p className="rounded-lg bg-warning-50 px-3 py-2 text-xs text-warning-700">
+        <p className="rounded-2xl border border-warning-200/70 bg-warning-50 px-3.5 py-2.5 text-xs text-warning-700">
           {label} · 已拒绝执行
         </p>
       );
     default:
       return (
-        <p className="flex items-center gap-2 text-xs text-ink-muted">
+        <p className="flex w-fit items-center gap-2 rounded-full bg-canvas/70 px-3 py-1.5 text-[11px] text-ink-muted">
           <Spinner />
           {label}…
         </p>
@@ -302,6 +399,9 @@ export function AgentPanel() {
 
   const addIssue = useReviewStore((state) => state.addIssue);
   const reviewCount = useReviewStore((state) => state.items.length);
+  const pendingReviewCount = useReviewStore(
+    (state) => state.items.filter((item) => item.decision === 'pending').length,
+  );
   // 计划就绪 / 结论就绪时，用户在页面底部看不到变化。给一个带定位按钮的提示条，
   // 省得「分析完了吗、该点哪里」靠猜。
   const plan = usePlanStore((state) => state.plan);
@@ -633,6 +733,16 @@ export function AgentPanel() {
     );
     if (started) setPolicyNotice('已重新发起分析：先确认检查计划，再看新的清洗建议。');
   };
+  const submitInput = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const text = input.trim();
+    // 等待追问回答时禁发：用户一旦发出新消息，tool-result 就回填不上，
+    // 追问会作废，还会留下半条历史
+    if (!text || busy || awaitingAnswer) return;
+    if (!startNewAnalysis(text)) return;
+    setInput('');
+  };
+
   // 状态徽章与步骤条是两回事：步骤条说「走到哪」，徽章说「现在能不能等人」。
   // 失败、等待人工确认、等待追问回答、刚打开还没开始，这几种状态必须各说各的，
   // 不能都叫「待开始」。
@@ -641,37 +751,68 @@ export function AgentPanel() {
     : error
       ? { tone: 'high' as const, text: '失败' }
       : busy
-        ? { tone: 'brand' as const, text: '进行中' }
+        ? { tone: 'ai' as const, text: '进行中' }
         : activePhase === 'apply'
           ? { tone: 'success' as const, text: '已完成' }
           : activePhase === 'review'
             ? { tone: 'medium' as const, text: '等待人工确认' }
             : messages.length === 0
               ? { tone: 'neutral' as const, text: '待开始' }
-              : { tone: 'brand' as const, text: '进行中' };
+              : { tone: 'ai' as const, text: '进行中' };
 
-  return (
-    <>
-      <CheckPlanPanel
-        dataVersion={dataVersion}
-        disabled={awaitingAnswer || busy || rulesChanged}
-        onExecute={() => {
-          const snapshot = currentRunSnapshot();
-          if (awaitingAnswer || busy || !snapshot) return;
-          const checks = usePlanStore.getState().approve(snapshot.version);
-          if (checks.length === 0) return;
-          setStopped(false);
-          sendWithRepair(buildConfirmedPlanInstruction(checks));
-        }}
-      />
+  const showHero = messages.length === 0 && reviewCount === 0 && !error && !stopped && !busy;
+
+  const analysisHeadline = awaitingAnswer
+    ? { before: 'AI 想先确认', count: null as number | null, after: '一件事。', description: '请先回答下方的问题，分析会接着往下走。' }
+    : error
+      ? { before: '分析中断了', count: null as number | null, after: '可以接着跑。', description: '已经产生的记录不会丢；在下方重新试一次即可。' }
+      : stopped
+        ? { before: '分析停在半路', count: null as number | null, after: '记录都还在。', description: '停在这一步之前产生的记录与结论都保留着。' }
+        : busy
+          ? { before: '正在检查这份数据', count: null as number | null, after: '。', description: 'AI 只读统计摘要，检查在你的浏览器里完成。' }
+          : planReady
+            ? { before: '计划已就绪，', count: null as number | null, after: '等你确认。', description: '确认后，AI 只能执行你勾选的检查项和字段。' }
+            : reviewCount > 0
+              ? { before: '检查完成，发现 ', count: reviewCount, after: ' 个问题。', description: '请确认结论后，再决定清洗与导出。' }
+              : appliedSteps > 0
+                ? { before: '清洗已执行', count: null as number | null, after: '可以去看报告了。', description: '报告、脚本和留痕由同一次清洗生成。' }
+                : { before: '这份数据，继续往下看', count: null as number | null, after: '。', description: 'AI 已在浏览器内读完统计摘要。' };
+
+  const railNext: {
+    title: string;
+    description: string;
+    label: string | null;
+    scrollTo?: string;
+    href?: string;
+  } = awaitingAnswer
+    ? { title: '回答 AI 的追问', description: '回答或跳过之后，分析会自动继续；回答不会进留痕。', label: '查看追问', scrollTo: 'clarification-panel' }
+    : planReady
+      ? { title: '确认检查计划', description: '确认后，AI 只能执行你勾选的检查项与字段。', label: '确认计划', scrollTo: 'check-plan-panel' }
+      : busy
+        ? { title: '等 AI 完成这一步', description: '分析在浏览器内进行；完成后会自动继续。', label: null }
+        : error
+          ? { title: '接着上次的进度跑', description: '已经产生的记录不会丢；重试会从断点继续。', label: null }
+          : pendingReviewCount > 0
+            ? { title: '逐条确认结论', description: `${pendingReviewCount} 条问题待确认；接受、修改或拒绝后再执行清洗。`, label: `确认 ${pendingReviewCount} 条问题`, scrollTo: 'issue-review' }
+            : appliedSteps > 0
+              ? { title: '查看报告与导出', description: '清洗已执行，报告与留痕已按当前版本生成。', label: '去报告与导出', href: '/export' }
+              : reviewCount > 0
+                ? { title: '查看审阅与执行', description: '结论已生成；在下方决定是否执行，再导出报告。', label: '查看审阅', scrollTo: 'issue-review' }
+                : { title: '继续提问', description: '需要进一步核对时，在下方继续输入。', label: null };
+
+  const hasNotices =
+    rulesChanged || policyNotice !== '' || planReady || (analysisData !== null && analysisProfile === null);
+
+  const noticeStack = hasNotices ? (
+    <div className="mb-4 space-y-3">
       {rulesChanged ? (
-        <Notice tone="warning" className="mb-4">适用范围已改动。请重新开始分析，以使用当前规则。</Notice>
+        <Notice tone="warning">适用范围已改动。请重新开始分析，以使用当前规则。</Notice>
       ) : null}
       {policyNotice ? (
-        <Notice tone="success" className="mb-4" testId="policy-confirmed-notice">{policyNotice}</Notice>
+        <Notice tone="success" testId="policy-confirmed-notice">{policyNotice}</Notice>
       ) : null}
       {planReady ? (
-        <Notice tone="info" className="mb-4" testId="plan-ready-hint">
+        <Notice tone="info" testId="plan-ready-hint">
           <span className="flex flex-wrap items-center gap-2">
             检查计划已就绪，等待你确认。
             <Button size="sm" variant="secondary" onClick={() => scrollToTestId('check-plan-panel')}>
@@ -680,289 +821,415 @@ export function AgentPanel() {
           </span>
         </Notice>
       ) : null}
+      {analysisData !== null && analysisProfile === null ? (
+        <Notice tone="info" testId="analysis-profile-pending">
+          正在按数据版本 v{dataVersion} 重新计算画像与检查，完成后才能开始分析。
+        </Notice>
+      ) : null}
+    </div>
+  ) : null;
 
-      <Card>
-        <CardHeader>
-          <div>
-            <CardTitle>分析过程</CardTitle>
-            <p className="mt-0.5 text-xs text-ink-muted">每一步都能在下面的记录里找到对应动作</p>
+  const composerForm = (
+    <form
+      onSubmit={submitInput}
+      className={cn(showHero ? 'flex flex-col gap-3 sm:flex-row sm:items-center' : 'flex items-center gap-2')}
+    >
+      <label className="sr-only" htmlFor="agent-input">
+        想了解这份数据的什么
+      </label>
+      <input
+        id="agent-input"
+        value={input}
+        onChange={(event) => setInput(event.target.value)}
+        disabled={awaitingAnswer}
+        placeholder="这份数据，有什么问题？"
+        className={cn(
+          'min-w-0 flex-1 bg-transparent px-1 text-ink outline-none placeholder:text-[#aaa49a] focus:outline-none max-md:min-h-11',
+          showHero ? 'h-12 text-[18px]' : 'h-11 text-sm',
+        )}
+      />
+      <Button
+        type="submit"
+        variant="ai"
+        size={showHero ? 'lg' : 'md'}
+        disabled={busy || awaitingAnswer || input.trim() === '' || analysisProfile === null}
+        className={showHero ? 'h-12 shrink-0 px-6' : 'h-11 shrink-0 px-5 text-[13px]'}
+      >
+        {busy ? '分析中…' : '开始分析'}
+      </Button>
+      {/* 长分析可能跑几十秒，用户得能中途叫停；停在哪儿由下面的说明交代，
+          按钮本身不改变「开始分析 / 分析中…」这套已有行为 */}
+      {busy ? (
+        <Button
+          type="button"
+          size={showHero ? 'lg' : 'md'}
+          variant="secondary"
+          className={showHero ? 'h-12 shrink-0 px-6' : 'h-11 shrink-0 px-5 text-[13px]'}
+          onClick={stopAnalysis}
+        >
+          停止分析
+        </Button>
+      ) : null}
+    </form>
+  );
+
+  return (
+    <>
+      {showHero ? (
+        <section
+          aria-labelledby="analysis-hero-title"
+          className="flex min-h-[calc(100vh-190px)] flex-col pb-6 pt-8 sm:pt-12"
+        >
+          <h1
+            id="analysis-hero-title"
+            className="text-[40px] font-semibold leading-[1.15] tracking-[-0.045em] text-ink sm:text-[56px]"
+          >
+            先检查，再下结论<span className="text-ai-500">。</span>
+          </h1>
+          <p className="mt-4 max-w-[560px] text-[15px] leading-[1.8] text-ink-muted">
+            原始数据不会上传。AI 只读统计摘要，检查在你的浏览器里完成。
+          </p>
+
+          {noticeStack}
+
+          <div className="mt-8 max-w-[940px] rounded-[28px] bg-surface p-5 shadow-[0_30px_80px_rgba(20,20,20,0.085),0_0_0_1px_rgba(20,20,20,0.035)] sm:p-6">
+            {composerForm}
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line/80 pt-3.5 text-[11px] text-ink-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
+                原始数据不出本机
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>AI 只读统计摘要</span>
+            </div>
+            {summaryPreview !== null ? (
+              <div className="mt-3">
+                <SummaryPreview summaryPreview={summaryPreview} />
+              </div>
+            ) : null}
           </div>
-          <Badge tone={phaseBadge.tone}>{phaseBadge.text}</Badge>
-        </CardHeader>
-        <CardBody>
-          {/* 步骤条：用户随时能看出 AI 走到哪一步。当前步用浅青底 + 圆点，
-              已走过的步用对勾；不只靠颜色 —— 文字与图标同时表达状态 */}
-          <ol className="flex gap-1.5 overflow-x-auto pb-1" aria-label="分析步骤">
-            {PHASES.map((item, index) => {
-              const state =
-                index < phaseIndex ? 'done' : index === phaseIndex ? 'active' : 'pending';
+
+          <div className="mt-5 flex max-w-[940px] flex-wrap items-center gap-2">
+            <span className="mr-1 text-[11.5px] text-ink-muted">可以这样开始</span>
+            {QUICK_INTENTS.map((intent) => {
+              const Icon = intent.icon;
               return (
-                <li
-                  key={item.id}
-                  aria-current={state === 'active' ? 'step' : undefined}
+                <button
+                  key={intent.prompt}
+                  type="button"
+                  onClick={() => setInput(intent.prompt)}
                   className={cn(
-                    'flex min-w-[104px] flex-1 flex-col gap-1 rounded-lg border px-2.5 py-2',
-                    state === 'active'
-                      ? 'border-brand-300 bg-brand-50'
-                      : state === 'done'
-                        ? 'border-line bg-surface'
-                        : 'border-line bg-canvas',
+                    'inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs transition-colors max-md:min-h-11',
+                    intent.ai
+                      ? 'border-ai-200 bg-ai-50 text-ai-700 hover:bg-ai-100'
+                      : 'border-line bg-surface/80 text-ink hover:bg-[#faf8f5]',
                   )}
                 >
-                  <span className="flex items-center gap-1.5 text-xs font-medium">
-                    {state === 'done' ? (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-success-600" aria-hidden="true" />
-                    ) : state === 'active' ? (
-                      busy ? (
-                        <Spinner className="h-3.5 w-3.5 shrink-0" />
-                      ) : (
-                        <span
-                          className="h-2 w-2 shrink-0 rounded-full bg-brand-600"
-                          aria-hidden="true"
-                        />
-                      )
-                    ) : (
-                      <Circle className="h-3 w-3 shrink-0 text-ink-muted/50" aria-hidden="true" />
-                    )}
-                    <span
-                      className={cn(
-                        state === 'active'
-                          ? 'text-brand-800'
-                          : state === 'done'
-                            ? 'text-ink'
-                            : 'text-ink-muted',
-                      )}
-                    >
-                      {item.label}
-                    </span>
-                  </span>
-                  <span className="text-[10px] text-ink-muted">
-                    {item.usesLlm ? '会联网' : '本机计算'}
-                  </span>
-                </li>
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {intent.label}
+                </button>
               );
             })}
-          </ol>
-
-          {currentPhase ? (
-            <p
-              className="mt-3 rounded-lg bg-canvas px-3 py-2 text-xs leading-relaxed text-ink-muted"
-              role="status"
-            >
-              这一步在做什么：{currentPhase.description}
-            </p>
-          ) : null}
-
-          {messages.length === 0 ? (
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className="text-xs text-ink-muted">试试：</span>
-              {QUICK_INTENTS.map((intent) => (
-                <button
-                  key={intent}
-                  type="button"
-                  onClick={() => setInput(intent)}
-                  className="rounded-full border border-line-strong bg-surface px-3 py-1 text-xs text-ink transition-colors hover:border-brand-200 hover:bg-brand-50 max-md:min-h-11"
-                >
-                  {intent}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          {summaryPreview !== null ? (
-            <details className="mt-3 rounded-lg border border-line bg-canvas px-3 py-2">
-              <summary className="cursor-pointer text-xs font-medium text-ink max-md:min-h-11">
-                本次会发送的摘要（只有统计量，不含行级记录）
-              </summary>
-              <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                包含列名、类型、缺失率、唯一值数与普通类别列取值（最多 20 项/列）；姓名、学号、联系方式等疑似个人信息字段只发取值个数，原文不出本机。
-              </p>
-              <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap text-[11px] leading-relaxed text-ink-muted">
-                {summaryPreview}
-              </pre>
-            </details>
-          ) : null}
-
-          <div className="mt-5 space-y-3">
-            {messages.length === 0 ? (
-              <p className="text-sm text-ink-muted">
-                点下面的按钮开始分析。大模型只会收到统计摘要，检查在你的浏览器内执行。
-              </p>
-            ) : null}
-
-            {messages.map((message) => (
-              <div
-                key={message.id}
-                data-message-id={message.id}
-                data-message-role={message.role}
-                className={cn(
-                  'rounded-lg px-3 py-2',
-                  message.role === 'user' ? 'bg-canvas' : 'border border-line bg-surface',
-                )}
-              >
-                <p className="text-xs font-medium text-ink-muted">
-                  {message.role === 'user' ? '你' : '分析助手'}
-                </p>
-                <div className="mt-1 space-y-2" data-part-count={message.parts.length}>
-                  {dedupeParts(message.parts).map((part, index) => {
-                    if (part.type === 'text') {
-                      return <TextPart key={index} text={part.text} />;
-                    }
-                    if (part.type === 'step-start') {
-                      return <hr key={index} className="border-line" aria-hidden="true" />;
-                    }
-                    if (part.type.startsWith('tool-') || part.type === 'dynamic-tool') {
-                      const toolPart = part as ToolPartView;
-                      return <ToolPart key={index} part={toolPart}
-                        waiting={!!toolPart.toolCallId && decisionQuestions.has(toolPart.toolCallId)}
-                        chart={toolPart.toolCallId === undefined ? undefined : recommendedCharts[toolPart.toolCallId]} />;
-                    }
-                    return null;
-                  })}
-                </div>
-              </div>
-            ))}
           </div>
 
-          {/* 追问卡片挂在消息列表之后：它正是「等你回答」的那一步。
-              key 用 toolCallId：换一次追问就换一张卡，草稿不串题 */}
-          {awaitingAnswer && pendingClarification ? (
-            <ClarificationPanel
-              key={pendingClarification.toolCallId}
-              questions={pendingClarification.questions}
-              policyContext={pendingClarification.policyContext}
-              onSubmit={submitClarification}
-              onConfirmPolicy={confirmPolicyAndRestart}
-              onSkip={() =>
-                submitClarification({ answers: [], skipped: true, answeredCount: 0 })
-              }
-            />
-          ) : null}
-
-          {llmError ? (
-            <div
-              role="alert"
-              data-testid="llm-error"
-              className="mt-4 rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-sm text-danger-700"
+          <div className="mt-auto max-w-[940px] pt-10">
+            <AnalysisStepper phaseIndex={phaseIndex} busy={busy} />
+            <p className="mt-4 text-[11px] text-ink-muted">
+              AI 只提建议，修改与导出由你确认。
+            </p>
+          </div>
+        </section>
+      ) : (
+        <>
+          <section aria-labelledby="analysis-active-title" className="pt-1">
+            <h1
+              id="analysis-active-title"
+              className="text-[28px] font-semibold leading-[1.25] tracking-[-0.03em] text-ink sm:text-[34px]"
             >
-              <p className="font-medium">{llmError.title}</p>
-              <p className="mt-0.5 text-xs">{llmError.detail}</p>
-              {llmError.retryable ? (
-                retryPlan ? (
-                  <div className="mt-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={awaitingAnswer}
-                      onClick={retryFailedStep}
-                    >
-                      {retryPlan.label}
-                    </Button>
-                    <p className="mt-1 text-xs">从断掉的那一步接着跑，已经产生的记录不会丢。</p>
-                  </div>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="mt-2"
-                    disabled={awaitingAnswer}
-                    onClick={() => regenerate()}
-                  >
+              {analysisHeadline.before}
+              {analysisHeadline.count !== null ? (
+                <span className="mx-1 inline-block align-[-2px] text-[34px] leading-none text-ai-500 sm:text-[40px]">
+                  {analysisHeadline.count}
+                </span>
+              ) : null}
+              {analysisHeadline.after}
+            </h1>
+            <p className="mt-2.5 text-[13px] leading-relaxed text-ink-muted">{analysisHeadline.description}</p>
+            <div className="mt-5">
+              <AnalysisStepper phaseIndex={phaseIndex} busy={busy} />
+            </div>
+          </section>
+
+          <div className="mt-6 grid items-start gap-6 min-[1400px]:grid-cols-[minmax(0,1fr)_300px]">
+            <div className="min-w-0">
+              {noticeStack}
+
+              <CheckPlanPanel
+                dataVersion={dataVersion}
+                disabled={awaitingAnswer || busy || rulesChanged}
+                onExecute={() => {
+                  const snapshot = currentRunSnapshot();
+                  if (awaitingAnswer || busy || !snapshot) return;
+                  const checks = usePlanStore.getState().approve(snapshot.version);
+                  if (checks.length === 0) return;
+                  setStopped(false);
+                  sendWithRepair(buildConfirmedPlanInstruction(checks));
+                }}
+              />
+
+              {messages.length > 0 ? (
+                <div className="space-y-5">
+                  {messages.map((message) => {
+                    if (message.role === 'user') {
+                      return (
+                        <div
+                          key={message.id}
+                          data-message-id={message.id}
+                          data-message-role={message.role}
+                          data-part-count={message.parts.length}
+                          className="flex justify-end"
+                        >
+                          <div className="max-w-[88%] rounded-[22px] rounded-br-[8px] bg-ink px-5 py-3.5 text-white shadow-[0_12px_28px_rgba(20,20,20,0.11)]">
+                            <div className="space-y-2">
+                              {dedupeParts(message.parts).map((part, index) =>
+                                part.type === 'text' ? (
+                                  <TextPart key={index} text={part.text} onDark />
+                                ) : null,
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={message.id}
+                        data-message-id={message.id}
+                        data-message-role={message.role}
+                        data-part-count={message.parts.length}
+                        className="flex items-start gap-3"
+                      >
+                        <span
+                          className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ai-50 text-ai-500"
+                          aria-hidden="true"
+                        >
+                          <Sparkles className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="mb-2 text-[10.5px] tracking-[0.02em] text-ink-muted">分析助手</p>
+                          <div className="space-y-2.5">
+                            {dedupeParts(message.parts).map((part, index) => {
+                              if (part.type === 'text') {
+                                return <TextPart key={index} text={part.text} />;
+                              }
+                              if (part.type === 'step-start') {
+                                return <hr key={index} className="border-line/70" aria-hidden="true" />;
+                              }
+                              if (part.type.startsWith('tool-') || part.type === 'dynamic-tool') {
+                                const toolPart = part as ToolPartView;
+                                return (
+                                  <ToolPart
+                                    key={index}
+                                    part={toolPart}
+                                    waiting={!!toolPart.toolCallId && decisionQuestions.has(toolPart.toolCallId)}
+                                    chart={
+                                      toolPart.toolCallId === undefined
+                                        ? undefined
+                                        : recommendedCharts[toolPart.toolCallId]
+                                    }
+                                  />
+                                );
+                              }
+                              return null;
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {/* 追问卡片挂在消息列表之后：它正是「等你回答」的那一步。
+                  key 用 toolCallId：换一次追问就换一张卡，草稿不串题 */}
+              {awaitingAnswer && pendingClarification ? (
+                <ClarificationPanel
+                  key={pendingClarification.toolCallId}
+                  questions={pendingClarification.questions}
+                  policyContext={pendingClarification.policyContext}
+                  onSubmit={submitClarification}
+                  onConfirmPolicy={confirmPolicyAndRestart}
+                  onSkip={() =>
+                    submitClarification({ answers: [], skipped: true, answeredCount: 0 })
+                  }
+                />
+              ) : null}
+
+              {llmError ? (
+                <div
+                  role="alert"
+                  data-testid="llm-error"
+                  className="mt-4 rounded-[22px] border border-danger-200/80 bg-danger-50 px-4 py-3.5 text-sm text-danger-700"
+                >
+                  <p className="font-medium">{llmError.title}</p>
+                  <p className="mt-0.5 text-xs">{llmError.detail}</p>
+                  {llmError.retryable ? (
+                    retryPlan ? (
+                      <div className="mt-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={awaitingAnswer}
+                          onClick={retryFailedStep}
+                        >
+                          {retryPlan.label}
+                        </Button>
+                        <p className="mt-1 text-xs">从断掉的那一步接着跑，已经产生的记录不会丢。</p>
+                      </div>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="mt-2"
+                        disabled={awaitingAnswer}
+                        onClick={() => regenerate()}
+                      >
+                        重试一次
+                      </Button>
+                    )
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* 工具调用卡住时界面必须说一句话。不说的话，用户看到的是一个
+                  再也不会动的界面，只会以为程序坏了 —— 这个形态真模型实测过：
+                  单次工具调用载荷太大时输入流不完，状态永远停在 input-streaming。
+                  用户自己按停止造成的同样形态不算卡住，别再吓他一次 */}
+              {!error && !stopped && !awaitingAnswer && !rulesChanged && hasStuckToolCall(messages, busy) ? (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-[22px] border border-warning-200/80 bg-warning-50 px-4 py-3.5 text-sm text-warning-700"
+                >
+                  <p className="font-medium">模型没能把这一步发完</p>
+                  <p className="mt-0.5 text-xs">
+                    有一项检查的参数没收完整，分析停在了半路。重试一次通常就好了。
+                  </p>
+                  <Button size="sm" variant="secondary" className="mt-2" onClick={() => regenerate()}>
                     重试一次
                   </Button>
-                )
+                </div>
               ) : null}
-            </div>
-          ) : null}
 
-          {/* 工具调用卡住时界面必须说一句话。不说的话，用户看到的是一个
-              再也不会动的界面，只会以为程序坏了 —— 这个形态真模型实测过：
-              单次工具调用载荷太大时输入流不完，状态永远停在 input-streaming。
-              用户自己按停止造成的同样形态不算卡住，别再吓他一次 */}
-          {!error && !stopped && !awaitingAnswer && !rulesChanged && hasStuckToolCall(messages, busy) ? (
-            <div
-              role="alert"
-              className="mt-4 rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-sm text-warning-700"
-            >
-              <p className="font-medium">模型没能把这一步发完</p>
-              <p className="mt-0.5 text-xs">
-                有一项检查的参数没收完整，分析停在了半路。重试一次通常就好了。
-              </p>
-              <Button size="sm" variant="secondary" className="mt-2" onClick={() => regenerate()}>
-                重试一次
+              {stopped && !busy && !error ? (
+                <div
+                  role="status"
+                  className="mt-4 rounded-[22px] border border-line bg-surface px-4 py-3.5 text-sm text-ink"
+                >
+                  <p className="font-medium">已停止分析</p>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    停在这一步之前产生的记录与结论都保留在上面。想继续，直接输入下一步要求再发送。
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="mt-5 rounded-[24px] bg-surface p-2.5 shadow-[0_20px_44px_rgba(20,20,20,0.07),0_0_0_1px_rgba(20,20,20,0.025)]">
+                {composerForm}
+              </div>
+            </div>
+
+            <aside className="hidden min-[1400px]:block" aria-label="本次分析">
+              <div className="sticky top-6 rounded-[26px] bg-surface p-5 shadow-[0_22px_54px_rgba(20,20,20,0.055),0_0_0_1px_rgba(20,20,20,0.025)]">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11.5px] font-semibold tracking-[0.02em] text-ink-muted">
+                    本次分析
+                  </span>
+                  <Badge tone={phaseBadge.tone}>{phaseBadge.text}</Badge>
+                </div>
+
+                <div className="mt-5 grid grid-cols-3 gap-2 border-b border-line/80 pb-4">
+                  <div>
+                    <p className="text-[24px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-ink">
+                      {pendingReviewCount}
+                    </p>
+                    <p className="mt-1.5 text-[10px] text-ink-muted">条待确认</p>
+                  </div>
+                  <div>
+                    <p className="text-[24px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-ink">
+                      {reviewCount}
+                    </p>
+                    <p className="mt-1.5 text-[10px] text-ink-muted">条结论</p>
+                  </div>
+                  <div>
+                    <p className="text-[24px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-ink">
+                      {appliedSteps}
+                    </p>
+                    <p className="mt-1.5 text-[10px] text-ink-muted">步已执行</p>
+                  </div>
+                </div>
+
+                <div className="pt-5">
+                  <p className="text-[10.5px] font-semibold tracking-[0.05em] text-ink-muted">下一步</p>
+                  <h2 className="mt-2 text-[19px] font-semibold leading-snug tracking-[-0.02em] text-ink">
+                    {railNext.title}
+                  </h2>
+                  <p className="mt-2 text-[11.5px] leading-relaxed text-ink-muted">{railNext.description}</p>
+                  {railNext.label !== null ? (
+                    railNext.href !== undefined ? (
+                      <Link
+                        href={railNext.href}
+                        className={cn(buttonStyles({ variant: 'primary', size: 'sm' }), 'mt-4 w-full')}
+                      >
+                        {railNext.label}
+                      </Link>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        className="mt-4 w-full"
+                        onClick={() => {
+                          if (railNext.scrollTo !== undefined) scrollToTestId(railNext.scrollTo);
+                        }}
+                      >
+                        {railNext.label}
+                      </Button>
+                    )
+                  ) : null}
+                  <div className="mt-3 flex items-center gap-1.5 text-[10px] text-ink-muted">
+                    <ShieldCheck className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
+                    全程可核对，每一步都有记录
+                  </div>
+                </div>
+
+                {currentPhase ? (
+                  <p className="mt-4 rounded-2xl bg-canvas/70 px-3 py-2 text-[10.5px] leading-relaxed text-ink-muted">
+                    这一步在做什么：{currentPhase.description}
+                  </p>
+                ) : null}
+
+                <div className="mt-4 border-t border-line/80 pt-3 text-[10px] leading-relaxed text-ink-muted">
+                  数据版本 v{dataVersion}
+                  <br />
+                  所有结论只在本机呈现，确认后才会改动数据。
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          {/* 审阅列表紧跟在对话之后：它正是这次对话的产出 */}
+          {!busy && !awaitingAnswer && reviewCount > 0 ? (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-[20px] bg-surface px-4 py-3.5 shadow-[0_22px_54px_rgba(20,20,20,0.045),0_0_0_1px_rgba(20,20,20,0.025)] min-[1400px]:hidden">
+              <p className="text-[13px] text-ink">本轮已生成 {reviewCount} 条结论，可在下方逐条审阅。</p>
+              <Button size="sm" variant="secondary" onClick={() => scrollToTestId('issue-review')}>
+                去审阅
               </Button>
             </div>
           ) : null}
-
-          {stopped && !busy && !error ? (
-            <div
-              role="status"
-              className="mt-4 rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink"
-            >
-              <p className="font-medium">已停止分析</p>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                停在这一步之前产生的记录与结论都保留在上面。想继续，直接输入下一步要求再发送。
-              </p>
-            </div>
-          ) : null}
-
-          {analysisData !== null && analysisProfile === null ? (
-            <Notice tone="info" testId="analysis-profile-pending">
-              正在按数据版本 v{dataVersion} 重新计算画像与检查，完成后才能开始分析。
-            </Notice>
-          ) : null}
-
-          <form
-            className="mt-5 flex gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const text = input.trim();
-              // 等待追问回答时禁发：用户一旦发出新消息，tool-result 就回填不上，
-              // 追问会作废，还会留下半条历史
-              if (!text || busy || awaitingAnswer) return;
-              if (!startNewAnalysis(text)) return;
-              setInput('');
-            }}
-          >
-            <label className="sr-only" htmlFor="agent-input">
-              想了解这份数据的什么
-            </label>
-            <input
-              id="agent-input"
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              disabled={awaitingAnswer}
-              placeholder="例如：这份问卷数据有什么质量问题"
-              className="min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70 focus:border-brand-400 max-md:min-h-11"
-            />
-            <Button
-              type="submit"
-              size="md"
-              disabled={busy || awaitingAnswer || input.trim() === '' || analysisProfile === null}
-            >
-              {busy ? '分析中…' : '开始分析'}
-            </Button>
-            {/* 长分析可能跑几十秒，用户得能中途叫停；停在哪儿由上面的说明交代，
-                按钮本身不改变「开始分析 / 分析中…」这套已有行为 */}
-            {busy ? (
-              <Button type="button" size="md" variant="secondary" onClick={stopAnalysis}>
-                停止分析
-              </Button>
-            ) : null}
-          </form>
-        </CardBody>
-      </Card>
-
-      {/* 审阅列表紧跟在对话之后：它正是这次对话的产出 */}
-      {!busy && !awaitingAnswer && reviewCount > 0 ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-3">
-          <p className="text-sm text-ink">本轮已生成 {reviewCount} 条结论，可在下方逐条审阅。</p>
-          <Button size="sm" variant="secondary" onClick={() => scrollToTestId('issue-review')}>
-            去审阅
-          </Button>
-        </div>
-      ) : null}
-      <IssueReview analysisPending={busy || awaitingAnswer} onRequestCleaningSuggestion={requestCleaningSuggestion} />
+          <div className="mt-5">
+            <IssueReview analysisPending={busy || awaitingAnswer} onRequestCleaningSuggestion={requestCleaningSuggestion} />
+          </div>
+        </>
+      )}
     </>
   );
 }

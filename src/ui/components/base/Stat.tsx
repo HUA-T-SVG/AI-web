@@ -29,9 +29,9 @@ export function Stat({
   className?: string;
 }) {
   return (
-    <div className={cn('rounded-lg border border-line bg-surface px-4 py-3', className)}>
-      <p className="text-xs text-ink-muted">{label}</p>
-      <p className={cn('mt-1 text-xl font-semibold tabular-nums tracking-tight', TONE[tone])}>{value}</p>
+    <div className={cn('rounded-[20px] bg-surface px-5 py-4 shadow-[0_1px_2px_rgba(20,20,20,0.04)]', className)}>
+      <p className="text-[11px] font-medium text-ink-muted">{label}</p>
+      <p className={cn('mt-2 text-[28px] font-semibold leading-none tracking-[-0.04em] tabular-nums', TONE[tone])}>{value}</p>
       {hint ? <p className="mt-1 text-xs leading-relaxed text-ink-muted">{hint}</p> : null}
     </div>
   );

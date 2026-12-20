@@ -20,27 +20,30 @@ export function AppSidebar() {
     <nav
       aria-label="侧边导航"
       data-testid="sidebar"
-      className="flex h-full w-[232px] shrink-0 flex-col overflow-y-auto border-r border-line bg-surface"
+      className="my-[18px] ml-[18px] mr-[18px] flex h-[calc(100vh-36px)] w-[218px] shrink-0 flex-col overflow-y-auto rounded-[26px] bg-surface px-[14px] pb-[18px] pt-[22px] shadow-[0_24px_64px_rgba(20,20,20,0.07),0_0_0_1px_rgba(20,20,20,0.025)]"
     >
-      <div className="flex items-center gap-3 px-4 py-5">
+      <div className="flex items-center gap-3 px-2 pb-6 pt-0.5">
         <span
-          className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-700 text-white shadow-sm"
+          className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-ink text-white shadow-[0_8px_18px_rgba(20,20,20,0.16)]"
           aria-hidden="true"
         >
           <ShieldCheck className="h-5 w-5" />
+          <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-ai-500 ring-2 ring-white/20" />
         </span>
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-ink">科研数据质量治理</p>
-          <p className="mt-0.5 text-xs text-ink-muted">Agent</p>
+          <p className="truncate text-[14.5px] font-semibold tracking-[-0.01em] text-ink">科研数据质量治理</p>
+          <p className="mt-1 text-[10.5px] font-medium tracking-[0.16em] text-ink-muted">AGENT</p>
         </div>
       </div>
 
       {NAV_GROUPS.map((group) => (
-        <div key={group.title} className="border-t border-line px-2 py-3">
+        <div key={group.title} className="px-0.5 pb-5">
           {/* 用 ink-muted 而不是更浅的灰：这是要读的分组标题，浅灰在白底上不到 4.5:1 */}
-          <p className="px-2 pb-1.5 text-xs font-medium text-ink-muted">{group.title}</p>
+          <p className="px-3 pb-2 text-[10.5px] font-semibold tracking-[0.08em] text-ink-muted">
+            {group.title}
+          </p>
 
-          <ul className="space-y-0.5">
+          <ul className="space-y-1">
             {group.items.map((item) => {
               const Icon = item.icon;
               const active = isActivePath(item.href, pathname);
@@ -54,12 +57,12 @@ export function AppSidebar() {
                     <span
                       aria-disabled="true"
                       title={item.note}
-                      className="relative flex min-h-9 cursor-not-allowed items-center gap-2.5 rounded-lg px-2 py-2 text-sm text-ink-muted/60 max-xl:min-h-11"
+                      className="relative flex min-h-10 cursor-not-allowed items-center gap-2.5 rounded-[14px] px-3 py-2 text-sm text-ink-muted/60 max-xl:min-h-11"
                     >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <Icon className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
                       <span className="truncate">{item.label}</span>
                       <span className="sr-only">（{item.note}）</span>
-                      <span className="ml-auto shrink-0 text-xs text-ink-muted">开发中</span>
+                      <span className="ml-auto shrink-0 text-[10px] text-ink-muted">开发中</span>
                     </span>
                   </li>
                 );
@@ -73,17 +76,16 @@ export function AppSidebar() {
                     onMouseEnter={() => warm(item.href)}
                     onFocus={() => warm(item.href)}
                     aria-current={active ? 'page' : undefined}
-                    className={navLinkClassName(active, 'min-h-9 px-2 py-2 max-xl:min-h-11')}
+                    className={navLinkClassName(active, 'min-h-10 px-3 py-2 max-xl:min-h-11')}
                   >
-                    {/* 选中态用左侧细条 + 浅青底：用户要长时间核对数据，界面得克制 */}
+                    <Icon className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
                     {active ? (
                       <span
-                        className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-brand-600"
+                        className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-ai-500 shadow-[0_0_0_3px_rgba(255,105,0,0.18)]"
                         aria-hidden="true"
                       />
                     ) : null}
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{item.label}</span>
                   </Link>
                 </li>
               );
@@ -92,13 +94,18 @@ export function AppSidebar() {
         </div>
       ))}
 
-      <div className="mt-auto border-t border-line px-4 py-4">
-        <p className="text-xs leading-relaxed text-ink-muted">
-          数据只在你的浏览器里处理。
-          <br />
-          AI 分析发送统计摘要；提取字典时发送你粘贴的说明和表头。
+      <div className="mt-auto rounded-[18px] border border-[#f0ece5] bg-[#f8f6f2] px-3 py-3">
+        <p className="flex items-center gap-2 text-[11.5px] font-semibold leading-none text-[#302d29]">
+          <span className="h-1.5 w-1.5 rounded-full bg-brand-600" aria-hidden="true" />
+          数据只在本机处理
+        </p>
+        <p className="mt-2 text-[10.5px] leading-relaxed text-[#8c867c]">
+          原始文件不上传；AI 分析发送统计摘要，提取字典时发送你粘贴的说明与表头。
         </p>
       </div>
+      <p className="mt-3 text-center text-[9.5px] tracking-[0.06em] text-ink-muted/70">
+        本地优先 · 每一步可核对
+      </p>
     </nav>
   );
 }

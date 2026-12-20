@@ -49,10 +49,6 @@ export default function AnalysisPage() {
 
   return (
     <div className="page-shell">
-      <PageHeader
-        title="AI 分析"
-        description="AI 先提交检查计划，再由你在浏览器内执行检查、逐条确认结果。原始数据不会上传，检查都在本机完成。"
-      />
       {staleConclusions ? (
         <Notice tone="warning" className="mb-4" testId="stale-conclusions">
           上一轮分析基于数据版本 v{runVersion}，当前数据已经是 v{dataVersion} ——
