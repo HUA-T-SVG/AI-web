@@ -13,6 +13,8 @@ export interface WorkbenchViewInput {
   pendingReviewCount: number;
   reviewCount: number;
   appliedSteps: number;
+  /** 当前工作数据是否真的改过；「记录了动作但 0 改动」不能写成「清洗已执行」。 */
+  dataChanged: boolean;
   pendingConclusions: readonly WorkbenchConclusion[];
 }
 
@@ -33,6 +35,7 @@ export interface WorkbenchView {
   headline: WorkbenchHeadline;
   description: string;
   statusLabel: string;
+  statusTone: 'done' | 'pending';
   primaryAction: WorkbenchCta;
   secondaryAction: WorkbenchCta;
   stats: { pending: number; conclusions: number; applied: number };
@@ -49,7 +52,7 @@ export interface WorkbenchView {
 export function deriveWorkbenchView(input: WorkbenchViewInput): WorkbenchView | null {
   if (!input.hasData) return null;
 
-  const { checksStatus, pendingReviewCount: pending, reviewCount, appliedSteps } = input;
+  const { checksStatus, pendingReviewCount: pending, reviewCount, appliedSteps, dataChanged } = input;
   const conclusions = input.pendingConclusions.slice(0, 2);
   const stats = { pending, conclusions: reviewCount, applied: appliedSteps };
 
@@ -59,6 +62,7 @@ export function deriveWorkbenchView(input: WorkbenchViewInput): WorkbenchView | 
       description:
         '上次分析停在「人工确认」。确认后可以继续清洗、导出报告；\n原始数据始终留在你的浏览器里。',
       statusLabel: '待确认',
+      statusTone: 'pending',
       primaryAction: { label: `继续确认 ${pending} 条问题`, href: '/analysis' },
       secondaryAction: { label: '查看报告预览', href: '/export' },
       stats,
@@ -68,10 +72,14 @@ export function deriveWorkbenchView(input: WorkbenchViewInput): WorkbenchView | 
 
   if (appliedSteps > 0) {
     return {
-      headline: { before: '清洗已执行，', count: null, after: '可以去看报告了。' },
-      description:
-        '清洗动作已经写进处理留痕；报告与导出会基于当前版本生成。\n原始数据仍保留在本机。',
-      statusLabel: '已执行',
+      headline: dataChanged
+        ? { before: '清洗已执行，', count: null, after: '可以去看报告了。' }
+        : { before: '处理动作已记录，', count: null, after: '可以去看报告了。' },
+      description: dataChanged
+        ? '清洗动作已经写进处理留痕；报告与导出会基于当前版本生成。\n原始数据仍保留在本机。'
+        : '这轮决定已经写进处理留痕，但数据没有实际改动；报告与导出仍会如实记录。\n原始数据没有被改动。',
+      statusLabel: dataChanged ? '已执行' : '已记录',
+      statusTone: 'done',
       primaryAction: { label: '查看报告与导出', href: '/export' },
       secondaryAction: { label: '查看检查结果', href: '/check' },
       stats,
@@ -81,10 +89,11 @@ export function deriveWorkbenchView(input: WorkbenchViewInput): WorkbenchView | 
 
   if (reviewCount > 0) {
     return {
-      headline: { before: '结论都处理完了，', count: null, after: '继续下一步。' },
+      headline: { before: '本轮结论已生成，', count: null, after: '等你查看。' },
       description:
-        '审阅结果还在本轮分析里；需要清洗的结论可在下方执行，不需要清洗的可以直接看报告。\n原始数据仍保留在本机。',
+        '审阅区里可能还有需要人工核对或执行的条目；处理完即可导出。\n原始数据仍保留在本机。',
       statusLabel: '待收尾',
+      statusTone: 'pending',
       primaryAction: { label: '查看审阅与执行', href: '/analysis' },
       secondaryAction: { label: '查看报告预览', href: '/export' },
       stats,
@@ -98,6 +107,7 @@ export function deriveWorkbenchView(input: WorkbenchViewInput): WorkbenchView | 
       description:
         '检查失败或结论失效时，先回质量检查重跑；原始数据不会因此丢失。\n不会把「还没查」说成「没有问题」。',
       statusLabel: '检查失败',
+      statusTone: 'pending',
       primaryAction: { label: '重新检查', href: '/check' },
       secondaryAction: { label: '去 AI 分析', href: '/analysis' },
       stats,
@@ -111,7 +121,22 @@ export function deriveWorkbenchView(input: WorkbenchViewInput): WorkbenchView | 
       description:
         '质量检查已经完成；可以先看问题与证据，或让 AI 逐条给建议。\n原始数据始终留在你的浏览器里。',
       statusLabel: '检查完成',
+      statusTone: 'done',
       primaryAction: { label: '查看检查结果', href: '/check' },
+      secondaryAction: { label: '去 AI 分析', href: '/analysis' },
+      stats,
+      conclusions,
+    };
+  }
+
+  if (checksStatus === 'running') {
+    return {
+      headline: { before: '这份数据，', count: null, after: '正在检查。' },
+      description:
+        '本地检查正在运行；完成后可以继续查看问题与证据。\n原始数据始终留在你的浏览器里。',
+      statusLabel: '检查中',
+      statusTone: 'pending',
+      primaryAction: { label: '查看检查进度', href: '/check' },
       secondaryAction: { label: '去 AI 分析', href: '/analysis' },
       stats,
       conclusions,
@@ -122,7 +147,8 @@ export function deriveWorkbenchView(input: WorkbenchViewInput): WorkbenchView | 
     headline: { before: '这份数据，', count: null, after: '准备开始检查。' },
     description:
       '数据已经在本机；先看检查结果，或直接让 AI 安排检查计划。\n原始数据始终留在你的浏览器里。',
-    statusLabel: checksStatus === 'running' ? '检查中' : '待检查',
+    statusLabel: '待检查',
+    statusTone: 'pending',
     primaryAction: { label: '继续检查', href: '/check' },
     secondaryAction: { label: '去 AI 分析', href: '/analysis' },
     stats,

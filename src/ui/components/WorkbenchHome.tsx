@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -18,7 +18,7 @@ import { SCENARIOS, type ScenarioId } from '@/ui/lib/scenarios';
 import { deriveWorkbenchView, type WorkbenchConclusion, type WorkbenchView } from '@/ui/lib/workbench';
 import { useDatasetStore } from '@/ui/stores/datasetStore';
 import { useProvenanceStore } from '@/ui/stores/provenanceStore';
-import { useReviewStore } from '@/ui/stores/reviewStore';
+import { pendingCleaningItems, useReviewStore } from '@/ui/stores/reviewStore';
 import styles from './WorkbenchHome.module.css';
 
 const c = (...names: string[]) =>
@@ -75,7 +75,7 @@ function LandingReportPreview() {
           <div className={c('mini-issue')}>学历列有 5 种写法<span>待确认</span></div>
         </div>
         <div className={c('report-foot')}>
-          <span>由 AI 在本机生成</span>
+          <span>报告在本机生成</span>
           <span>可导出 Word · PDF</span>
         </div>
       </div>
@@ -181,7 +181,7 @@ function ContinueVisual({
             <ArrowRight className={c('icon')} />
           </span>
         </div>
-        <div className={c('continue-foot')}>由 AI 在本机生成 · 原始数据不上传</div>
+        <div className={c('continue-foot')}>报告在本机生成 · 原始数据不上传</div>
       </div>
 
       <div className={c('float-card', 'float-ai')}>
@@ -251,22 +251,31 @@ export function WorkbenchHome() {
   const isSample = useDatasetStore((state) => state.isSample);
   const loadSample = useDatasetStore((state) => state.loadSample);
   const appliedSteps = useProvenanceStore((state) => state.steps.length);
+  const dataChanged = useProvenanceStore(
+    (state) => state.current !== null && state.original !== null && state.current !== state.original,
+  );
   const reviewItems = useReviewStore((state) => state.items);
+  const clarificationHolds = useReviewStore((state) => state.clarificationHolds);
 
   const [samplePending, setSamplePending] = useState<ScenarioId | null>(null);
   const [sampleError, setSampleError] = useState<string | null>(null);
+  const sampleErrorRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    // 场景卡在首屏下方；从那里点示例失败时，错误条若留在 hero 下方会滚出视口。
+    if (sampleError !== null) sampleErrorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [sampleError]);
 
   const pendingConclusions = useMemo<WorkbenchConclusion[]>(
     () =>
-      reviewItems
-        .filter((item) => item.decision === 'pending')
+      pendingCleaningItems(reviewItems, clarificationHolds)
         .map((item) => ({
           id: item.id,
           title: item.issue.title,
           meta: item.issue.columns.length > 0 ? `涉及 ${item.issue.columns.join('、')}` : '涉及全表',
           severity: item.issue.severity,
         })),
-    [reviewItems],
+    [reviewItems, clarificationHolds],
   );
 
   const dataset = workingDataset ?? parseResult?.dataset ?? null;
@@ -277,6 +286,7 @@ export function WorkbenchHome() {
     pendingReviewCount: pendingConclusions.length,
     reviewCount: reviewItems.length,
     appliedSteps,
+    dataChanged,
     pendingConclusions,
   });
 
@@ -323,7 +333,7 @@ export function WorkbenchHome() {
                   </>
                 ) : null}
                 <span className={c('chip-sep')} aria-hidden="true" />
-                <span className={c('status', checksStatus === 'done' ? 'done' : 'pending')}>
+                <span className={c('status', view.statusTone === 'done' ? 'done' : 'pending')}>
                   <span className={c('status-dot')} />
                   {view.statusLabel}
                 </span>
@@ -432,56 +442,58 @@ export function WorkbenchHome() {
       )}
 
       {sampleError !== null ? (
-        <div className="my-4">
+        <div className="my-4" ref={sampleErrorRef}>
           <Notice tone="danger" title="示例数据没能加载">
             {sampleError}。可以刷新后重试，或直接上传自己的文件。
           </Notice>
         </div>
       ) : null}
 
-      <section className={c('scenarios-section')} aria-labelledby="scenarios-title">
-        <div className={c('section-head')}>
-          <div>
-            <div className={c('section-kicker')}>三种研究场景</div>
-            <h2 id="scenarios-title">从你手上的数据开始。</h2>
+      {view === null ? (
+        <section className={c('scenarios-section')} aria-labelledby="scenarios-title">
+          <div className={c('section-head')}>
+            <div>
+              <div className={c('section-kicker')}>三种研究场景</div>
+              <h2 id="scenarios-title">从你手上的数据开始。</h2>
+            </div>
+            <p className={c('section-note')}>选一个场景用示例体验，或直接导入自己的 CSV / XLSX 文件。</p>
           </div>
-          <p className={c('section-note')}>选一个场景用示例体验，或直接导入自己的 CSV / XLSX 文件。</p>
-        </div>
-        <div className={c('scenario-grid')}>
-          {SCENARIOS.map((scenario) => {
-            const isPending = samplePending === scenario.id;
-            const art = SCENARIO_ART[scenario.id];
-            return (
-              <article className={c('scenario-card')} key={scenario.id} data-testid={`wb-scenario-card-${scenario.id}`}>
-                <ScenarioArt scenarioId={scenario.id} />
-                <div className={c('scenario-body')}>
-                  <div className={c('scenario-title-row')}>
-                    <h3 className={c('scenario-title')}>{scenario.title}</h3>
-                    <span className={c('scenario-badge')}>{art.label}</span>
+          <div className={c('scenario-grid')}>
+            {SCENARIOS.map((scenario) => {
+              const isPending = samplePending === scenario.id;
+              const art = SCENARIO_ART[scenario.id];
+              return (
+                <article className={c('scenario-card')} key={scenario.id} data-testid={`wb-scenario-card-${scenario.id}`}>
+                  <ScenarioArt scenarioId={scenario.id} />
+                  <div className={c('scenario-body')}>
+                    <div className={c('scenario-title-row')}>
+                      <h3 className={c('scenario-title')}>{scenario.title}</h3>
+                      <span className={c('scenario-badge')}>{art.label}</span>
+                    </div>
+                    <p className={c('scenario-desc')}>{scenario.summary}</p>
+                    <button
+                      type="button"
+                      className={c('scenario-link')}
+                      disabled={samplePending !== null}
+                      data-testid={`wb-scenario-sample-${scenario.id}`}
+                      onClick={() => void openSample(scenario.id)}
+                    >
+                      {isPending ? '正在加载…' : '用这份示例体验'}
+                      <ArrowRight className={c('icon')} />
+                    </button>
                   </div>
-                  <p className={c('scenario-desc')}>{scenario.summary}</p>
-                  <button
-                    type="button"
-                    className={c('scenario-link')}
-                    disabled={samplePending !== null}
-                    data-testid={`wb-scenario-sample-${scenario.id}`}
-                    onClick={() => void openSample(scenario.id)}
-                  >
-                    {isPending ? '正在加载…' : '用这份示例体验'}
-                    <ArrowRight className={c('icon')} />
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      </section>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       <section className={c('trust-band')} aria-labelledby="trust-title">
         <div className={c('trust-copy')}>
           <div className={c('trust-kicker')}>本地优先 · 可复核</div>
           <h2 id="trust-title">数据不出浏览器，<br />结论才经得起复核。</h2>
-          <p>原始文件不离开本机；AI 只收到统计摘要。每条建议都有证据，每次清洗都能复现。</p>
+          <p>原始文件不离开本机；AI 只收到统计摘要。每条建议标明依据来源，缺少本地依据的会标为待复核。</p>
         </div>
         <div className={c('trust-points')}>
           <div className={c('trust-point')}>
@@ -492,7 +504,7 @@ export function WorkbenchHome() {
           <div className={c('trust-point')}>
             <div className={c('trust-index')}>02</div>
             <h3>证据可核对</h3>
-            <p>每条问题都带检查项、字段与定位，可回看、可复核。</p>
+            <p>每条结论标明依据来源；缺少本地检查依据的会标为「待复核」。</p>
           </div>
           <div className={c('trust-point')}>
             <div className={c('trust-index')}>03</div>

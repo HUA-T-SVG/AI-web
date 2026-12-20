@@ -21,7 +21,7 @@ const badgeStyles = cva(
         medium: 'bg-warning-50 text-warning-700',
         low: 'bg-info-50 text-info-700',
         success: 'bg-success-50 text-success-700',
-        ai: 'bg-ai-50 text-ai-700',
+        ai: 'bg-ai-50 text-ai-800',
       },
     },
     defaultVariants: { tone: 'neutral' },

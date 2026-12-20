@@ -314,7 +314,7 @@ export function QualityReportPanel() {
         type: 'value',
         max: 100,
         axisLabel: { formatter: '{value}%' },
-        splitLine: { lineStyle: { color: '#e7eeec' } },
+        splitLine: { lineStyle: { color: '#e8e3da' } },
       },
       yAxis: {
         type: 'category',

@@ -37,12 +37,15 @@ export function DataContextBar() {
   const selectedScenarioId = useScenarioStore((state) => state.scenarioId);
   const scenario = scenarioById(selectedScenarioId);
   const appliedSteps = useProvenanceStore((state) => state.steps.length);
+  const original = useProvenanceStore((state) => state.original);
+  const current = useProvenanceStore((state) => state.current);
 
   if (parseResult === null || pathname === '/' || pathname === '/import') return null;
 
   const { meta } = parseResult;
   // 清洗后行×列可能已经变了，显示当前工作数据而不是最初的导入数据
   const dataset = workingDataset ?? parseResult.dataset;
+  const dataChanged = current !== null && original !== null && current !== original;
   const verdict =
     checksStatus === 'done'
       ? { tone: 'success' as const, text: '检查完成' }
@@ -78,8 +81,8 @@ export function DataContextBar() {
           <span className="tabular-nums">
             {dataset.rowCount.toLocaleString('zh-CN')} 行 × {dataset.columns.length} 列
           </span>
-          <Badge tone={appliedSteps > 0 ? 'brand' : 'neutral'}>
-            {appliedSteps > 0 ? '清洗后数据' : '原始数据'}
+          <Badge tone={dataChanged ? 'brand' : 'neutral'}>
+            {dataChanged ? '清洗后数据' : appliedSteps > 0 ? '原始数据 · 已记录决定' : '原始数据'}
           </Badge>
           <Badge tone="neutral">数据版本 v{dataVersion}</Badge>
           {isSample ? <Badge tone="medium">示例数据</Badge> : null}

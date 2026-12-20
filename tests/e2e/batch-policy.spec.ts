@@ -72,6 +72,9 @@ test('结构化待核对会暂停，跳过后同字段仍不可清洗；仅展�
   const execute = review.getByRole('button', { name: /执行清洗/ });
   for (const button of await execute.all()) await expect(button).toBeDisabled();
   expect(bodies[2]).toContain('"clarificationResult":{"answers":[],"skipped":true');
+  // 这批里只有「仅展示」「待核对」和没有本地依据的建议：没有可执行清洗建议，
+  // 就不能在工作台/标题里声称还有问题等用户确认。
+  await expect(page.getByRole('heading', { name: '本轮结论已生成，等你查看。' })).toBeVisible();
 });
 
 test('待核对条目可以人工核对并撤销，状态与报告口径一致', async ({ page }) => {

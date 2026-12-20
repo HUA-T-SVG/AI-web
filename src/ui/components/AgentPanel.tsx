@@ -28,7 +28,7 @@ import { useProvenanceStore } from '@/ui/stores/provenanceStore';
 import { activeRangeRules, useRangeRuleStore } from '@/ui/stores/rangeRuleStore';
 import type { BatchPolicy } from '@/ui/lib/batchPolicy';
 import { createEvidenceLedger, type EvidenceLedger } from '@/ui/lib/conclusionEvidence';
-import { useReviewStore } from '@/ui/stores/reviewStore';
+import { pendingCleaningCount, useReviewStore } from '@/ui/stores/reviewStore';
 import { TOOL_INPUT_SCHEMAS } from '@/agent/shared/toolSchemas';
 import type { ClarificationToolOutput } from '@/agent/shared/outbound';
 import type { RecommendedChart } from '@/ui/lib/recommendedCharts';
@@ -202,7 +202,7 @@ function AnalysisStepper({ phaseIndex, busy }: { phaseIndex: number; busy: boole
                     ? 'font-semibold text-ink'
                     : state === 'done'
                       ? 'text-ink-muted'
-                      : 'text-ink-muted/70',
+                      : 'text-ink-muted',
                 )}
               >
                 {item.label}
@@ -400,7 +400,7 @@ export function AgentPanel() {
   const addIssue = useReviewStore((state) => state.addIssue);
   const reviewCount = useReviewStore((state) => state.items.length);
   const pendingReviewCount = useReviewStore(
-    (state) => state.items.filter((item) => item.decision === 'pending').length,
+    (state) => pendingCleaningCount(state.items, state.clarificationHolds),
   );
   // 计划就绪 / 结论就绪时，用户在页面底部看不到变化。给一个带定位按钮的提示条，
   // 省得「分析完了吗、该点哪里」靠猜。
@@ -416,6 +416,9 @@ export function AgentPanel() {
   const rulesChanged = (runRuleMap !== null && runRuleMap !== ruleMap) ||
     (runDictionaryCodes !== null && runDictionaryCodes !== dictionaryCodes);
   const appliedSteps = useProvenanceStore((state) => state.steps.length);
+  const dataChanged = useProvenanceStore(
+    (state) => state.current !== null && state.original !== null && state.current !== state.original,
+  );
 
   // 刻意不写 useChat<AgentUIMessage>：AI SDK 把 execute-less 工具的 UI 输出
   // 类型推导成 never，参数化之后 addToolOutput 传任何输出都通不过类型检查
@@ -760,7 +763,7 @@ export function AgentPanel() {
               ? { tone: 'neutral' as const, text: '待开始' }
               : { tone: 'ai' as const, text: '进行中' };
 
-  const showHero = messages.length === 0 && reviewCount === 0 && !error && !stopped && !busy;
+  const showHero = messages.length === 0 && reviewCount === 0 && appliedSteps === 0 && !error && !stopped && !busy;
 
   const analysisHeadline = awaitingAnswer
     ? { before: 'AI 想先确认', count: null as number | null, after: '一件事。', description: '请先回答下方的问题，分析会接着往下走。' }
@@ -772,11 +775,25 @@ export function AgentPanel() {
           ? { before: '正在检查这份数据', count: null as number | null, after: '。', description: 'AI 只读统计摘要，检查在你的浏览器里完成。' }
           : planReady
             ? { before: '计划已就绪，', count: null as number | null, after: '等你确认。', description: '确认后，AI 只能执行你勾选的检查项和字段。' }
-            : reviewCount > 0
-              ? { before: '检查完成，发现 ', count: reviewCount, after: ' 个问题。', description: '请确认结论后，再决定清洗与导出。' }
-              : appliedSteps > 0
-                ? { before: '清洗已执行', count: null as number | null, after: '可以去看报告了。', description: '报告、脚本和留痕由同一次清洗生成。' }
-                : { before: '这份数据，继续往下看', count: null as number | null, after: '。', description: 'AI 已在浏览器内读完统计摘要。' };
+            : appliedSteps > 0
+              ? {
+                  before: dataChanged ? '清洗已执行' : '处理动作已记录',
+                  count: null as number | null,
+                  after: '，可以去看报告了。',
+                  description: dataChanged
+                    ? '报告、脚本和留痕由同一次清洗生成。'
+                    : '数据没有实际改动；报告与留痕仍会保留这轮决定。',
+                }
+              : pendingReviewCount > 0
+                ? {
+                    before: '检查完成，发现 ',
+                    count: reviewCount,
+                    after: ' 个问题。',
+                    description: `其中 ${pendingReviewCount} 条清洗建议待确认；逐条处理后再执行。`,
+                  }
+                : reviewCount > 0
+                  ? { before: '本轮结论已生成', count: null as number | null, after: '，等你查看。', description: '没有待确认的清洗建议；人工核对与已处理的结论都在下方。' }
+                  : { before: '这份数据，继续往下看', count: null as number | null, after: '。', description: 'AI 已在浏览器内读完统计摘要。' };
 
   const railNext: {
     title: string;
@@ -793,11 +810,18 @@ export function AgentPanel() {
         : error
           ? { title: '接着上次的进度跑', description: '已经产生的记录不会丢；重试会从断点继续。', label: null }
           : pendingReviewCount > 0
-            ? { title: '逐条确认结论', description: `${pendingReviewCount} 条问题待确认；接受、修改或拒绝后再执行清洗。`, label: `确认 ${pendingReviewCount} 条问题`, scrollTo: 'issue-review' }
+            ? { title: '逐条确认结论', description: `${pendingReviewCount} 条清洗建议待确认；接受、修改或拒绝后再执行清洗。`, label: `确认 ${pendingReviewCount} 条问题`, scrollTo: 'issue-review' }
             : appliedSteps > 0
-              ? { title: '查看报告与导出', description: '清洗已执行，报告与留痕已按当前版本生成。', label: '去报告与导出', href: '/export' }
+              ? {
+                  title: '查看报告与导出',
+                  description: dataChanged
+                    ? '清洗已执行，报告与留痕已按当前版本生成。'
+                    : '处理动作已记录；数据没有实际改动，报告与留痕仍可查看。',
+                  label: '去报告与导出',
+                  href: '/export',
+                }
               : reviewCount > 0
-                ? { title: '查看审阅与执行', description: '结论已生成；在下方决定是否执行，再导出报告。', label: '查看审阅', scrollTo: 'issue-review' }
+                ? { title: '查看审阅与执行', description: '结论已生成；人工核对与执行都在下方，处理完即可导出。', label: '查看审阅', scrollTo: 'issue-review' }
                 : { title: '继续提问', description: '需要进一步核对时，在下方继续输入。', label: null };
 
   const hasNotices =
@@ -844,7 +868,7 @@ export function AgentPanel() {
         disabled={awaitingAnswer}
         placeholder="这份数据，有什么问题？"
         className={cn(
-          'min-w-0 flex-1 bg-transparent px-1 text-ink outline-none placeholder:text-[#aaa49a] focus:outline-none max-md:min-h-11',
+          'min-w-0 flex-1 bg-transparent px-1 text-ink outline-none placeholder:text-ink-muted focus:outline-none max-md:min-h-11',
           showHero ? 'h-12 text-[18px]' : 'h-11 text-sm',
         )}
       />

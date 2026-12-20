@@ -99,11 +99,11 @@ export function AppSidebar() {
           <span className="h-1.5 w-1.5 rounded-full bg-brand-600" aria-hidden="true" />
           数据只在本机处理
         </p>
-        <p className="mt-2 text-[10.5px] leading-relaxed text-[#8c867c]">
+        <p className="mt-2 text-[10.5px] leading-relaxed text-ink-muted">
           原始文件不上传；AI 分析发送统计摘要，提取字典时发送你粘贴的说明与表头。
         </p>
       </div>
-      <p className="mt-3 text-center text-[9.5px] tracking-[0.06em] text-ink-muted/70">
+      <p className="mt-3 text-center text-[9.5px] tracking-[0.06em] text-ink-muted">
         本地优先 · 每一步可核对
       </p>
     </nav>

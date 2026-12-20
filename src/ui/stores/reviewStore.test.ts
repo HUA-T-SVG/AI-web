@@ -1,5 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { MAX_ISSUES, confirmedActionsOf, confirmedEntriesOf, useReviewStore, type ReviewIssue } from './reviewStore';
+import {
+  MAX_ISSUES,
+  confirmedActionsOf,
+  confirmedEntriesOf,
+  pendingCleaningCount,
+  pendingCleaningItems,
+  useReviewStore,
+  type ReviewIssue,
+} from './reviewStore';
 import { useRangeRuleStore } from './rangeRuleStore';
 import { actionForComparison, compareMissingCode } from '@/ui/lib/cleaningComparison';
 
@@ -49,6 +57,31 @@ describe('reviewStore', () => {
     for (const item of items()) store.decide(item.id, 'accepted');
     expect(items().every((item) => item.decision === 'pending')).toBe(true);
     expect(confirmed()).toEqual([]);
+  });
+
+  it('待确认只统计可执行的清洗建议，不把仅展示、待核对或无依据建议算进去', () => {
+    const store = useReviewStore.getState();
+    store.addIssue(issue()); // 旧格式：仍可进入清洗
+    store.addIssue(issue({ disposition: 'inform_only', columns: ['年龄'] }));
+    store.addIssue(issue({ disposition: 'needs_clarification', columns: ['专业'] }));
+    store.addIssue(issue({ disposition: 'propose_cleaning', columns: ['备注'] })); // 无同轮检查依据
+
+    const holds = useReviewStore.getState().clarificationHolds;
+    expect(pendingCleaningCount(items(), holds)).toBe(1);
+    expect(pendingCleaningItems(items(), holds).map(({ issue: entry }) => entry.columns)).toEqual([['学历']]);
+  });
+
+  it('同字段待核对会压住清洗建议的待确认；人工核对只是看过，不会解锁', () => {
+    const store = useReviewStore.getState();
+    store.addIssue(issue({ columns: ['学历'] }));
+    store.addIssue(issue({ disposition: 'needs_clarification', columns: ['学历'] }));
+
+    expect(pendingCleaningCount(items(), useReviewStore.getState().clarificationHolds)).toBe(0);
+    const verifyItem = items().find((item) => item.issue.disposition === 'needs_clarification');
+    expect(verifyItem).toBeDefined();
+    store.markVerified(verifyItem!.id, '已经人工看过');
+    expect(items().find((item) => item.id === verifyItem!.id)?.verified?.note).toBe('已经人工看过');
+    expect(pendingCleaningCount(items(), useReviewStore.getState().clarificationHolds)).toBe(0);
   });
 
   it('后来才发现的口径冲突挡住此前同列已接受动作，无关字段仍保留', () => {
