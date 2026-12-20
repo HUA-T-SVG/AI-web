@@ -105,7 +105,7 @@ async function mockCategorySynonymRun(page: Page): Promise<string[]> {
 
 async function runAnalysis(page: Page): Promise<void> {
   await page.getByTestId('sidebar').getByRole('link', { name: 'AI 分析' }).click();
-  await page.getByPlaceholder(/这份问卷数据/).fill('检查学历列的同义写法');
+  await page.getByPlaceholder(/这份数据，有什么问题/).fill('检查学历列的同义写法');
   await page.getByRole('button', { name: '开始分析' }).click();
   await page.getByRole('button', { name: '按此计划执行' }).click();
   await expect(page.getByText(FINISH_TEXT)).toBeVisible({ timeout: 60_000 });

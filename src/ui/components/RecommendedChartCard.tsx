@@ -90,25 +90,25 @@ export function RecommendedChartCard({ chart }: { chart: RecommendedChart }) {
 
   return (
     <div
-      className="rounded-lg border border-line bg-canvas/60 px-3 py-2"
+      className="rounded-[24px] bg-surface px-5 py-4 shadow-[0_22px_54px_rgba(20,20,20,0.055),0_0_0_1px_rgba(20,20,20,0.025)]"
       data-testid="recommended-chart-card"
       data-chart-kind={chart.kind}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm font-medium text-ink">{chart.title}</p>
-        <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] text-brand-800">
+        <p className="text-[17px] font-semibold tracking-[-0.02em] text-ink">{chart.title}</p>
+        <span className="rounded-full bg-ai-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-ai-700">
           AI 推荐图表
         </span>
       </div>
-      <p className="mt-1 text-xs leading-relaxed text-ink-muted">推荐理由：{chart.reason}</p>
+      <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">推荐理由：{chart.reason}</p>
       <Chart
         option={option}
         ariaLabel={chart.ariaLabel}
         testId="recommended-chart"
         downloadFileName={chart.downloadFileName}
-        className="mt-2 h-60 w-full"
+        className="mt-3 h-64 w-full"
       />
-      <p className="mt-1 text-xs text-ink-muted">{chart.caption}</p>
+      <p className="mt-2 text-[11px] leading-relaxed text-ink-muted">{chart.caption}</p>
     </div>
   );
 }

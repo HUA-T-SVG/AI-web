@@ -36,7 +36,7 @@ async function importFixture(page: Page) {
 
 async function start(page: Page) {
   await page.getByRole('link', { name: 'AI 分析' }).first().click();
-  await page.getByPlaceholder(/这份问卷数据/).fill('检查成绩并核对 999。');
+  await page.getByPlaceholder(/这份数据，有什么问题/).fill('检查成绩并核对 999。');
   await page.getByRole('button', { name: '开始分析' }).click();
 }
 
@@ -195,7 +195,7 @@ test('本批已确认的缺考码只开放本地试算，用户另行选择和�
     await route.fulfill({ status: 200, headers, body: response(message?.role === 'assistant' ? message.id : undefined, chunks) });
   });
   await page.getByRole('link', { name: 'AI 分析' }).first().click();
-  await page.getByPlaceholder(/这份问卷数据/).fill('检查成绩并核对 999。');
+  await page.getByPlaceholder(/这份数据，有什么问题/).fill('检查成绩并核对 999。');
   await page.getByRole('button', { name: '开始分析' }).click();
   const review = page.getByTestId('issue-review');
   await expect(page.getByText('请对比两种口径。')).toBeVisible();

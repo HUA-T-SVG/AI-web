@@ -232,7 +232,7 @@ async function startAuditableAnalysis(page: Page) {
   await expect(page.getByText('数据预览')).toBeVisible();
   await page.getByRole('navigation', { name: /顶部导航|侧边导航/ })
     .getByRole('link', { name: 'AI 分析', exact: true }).click();
-  await page.getByPlaceholder(/这份问卷数据/).fill('核对成绩的缺失占位码');
+  await page.getByPlaceholder(/这份数据，有什么问题/).fill('核对成绩的缺失占位码');
   await page.getByRole('button', { name: '开始分析' }).click();
   await page.getByRole('button', { name: '按此计划执行' }).click();
   await expect(page.getByText('两条意见已整理，等你核对。')).toBeVisible();
@@ -438,7 +438,7 @@ async function importThenOpenAnalysis(page: Page) {
 
 /** 发送一条消息并等到两条问题都进列表 */
 async function analyze(page: Page) {
-  await page.getByPlaceholder(/这份问卷数据/).fill('这份数据有什么问题');
+  await page.getByPlaceholder(/这份数据，有什么问题/).fill('这份数据有什么问题');
   await page.getByRole('button', { name: '开始分析' }).click();
   await expect(page.getByText('还有 2 条未确认')).toBeVisible();
 }
@@ -457,7 +457,7 @@ test.describe('AI 分析 · 入口与前置条件', () => {
 
     await expect(page.getByText('还没有导入数据')).toBeVisible();
     // 没有数据就不该出现输入框：让人先打字再告诉他不行，是更差的体验
-    await expect(page.getByPlaceholder(/这份问卷数据/)).toHaveCount(0);
+    await expect(page.getByPlaceholder(/这份数据，有什么问题/)).toHaveCount(0);
 
     await page.getByRole('link', { name: '去导入数据' }).click();
     await expect(page).toHaveURL(/\/import$/);
@@ -466,7 +466,7 @@ test.describe('AI 分析 · 入口与前置条件', () => {
   test('导入数据后出现输入框，且空输入时不能提交', async ({ page }) => {
     await importThenOpenAnalysis(page);
 
-    const input = page.getByPlaceholder(/这份问卷数据/);
+    const input = page.getByPlaceholder(/这份数据，有什么问题/);
     await expect(input).toBeVisible();
 
     const submit = page.getByRole('button', { name: '开始分析' });
@@ -498,7 +498,7 @@ test.describe('AI 分析 · 入口与前置条件', () => {
     });
 
     await importThenOpenAnalysis(page);
-    await expect(page.getByPlaceholder(/这份问卷数据/)).toBeVisible();
+    await expect(page.getByPlaceholder(/这份数据，有什么问题/)).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
   });
@@ -570,7 +570,7 @@ test.describe('AI 推荐图表', () => {
     await importFixture(page, 'chart-friendly.csv');
     await page.getByTestId('sidebar').getByRole('link', { name: 'AI 分析' }).click();
     await expect(page).toHaveURL(/\/analysis$/);
-    await page.getByRole('button', { name: '全面检查并推荐图表' }).click();
+    await page.getByRole('button', { name: '推荐图表' }).click();
     await page.getByRole('button', { name: '开始分析' }).click();
 
     const cards = page.getByTestId('recommended-chart-card');
@@ -628,7 +628,7 @@ test.describe('AI 分析 · 导航', () => {
     await importFixture(page);
     await page.getByTestId('sidebar').getByRole('link', { name: 'AI 分析' }).click();
     await expect(page).toHaveURL(/\/analysis$/);
-    await expect(page.getByPlaceholder(/这份问卷数据/)).toBeVisible();
+    await expect(page.getByPlaceholder(/这份数据，有什么问题/)).toBeVisible();
 
     // 切回导入页，数据仍在（store 在客户端路由间保持）
     await page.getByTestId('sidebar').getByRole('link', { name: '数据导入' }).click();
@@ -659,7 +659,7 @@ test.describe('AI 分析 · 注入防护', () => {
     await page.setInputFiles('input[type=file]', join(fixtures, 'hostile-columns.csv'));
     await expect(page.getByText('数据预览')).toBeVisible();
     await page.getByTestId('sidebar').getByRole('link', { name: 'AI 分析' }).click();
-    await page.getByPlaceholder(/这份问卷数据/).fill('看看这份数据');
+    await page.getByPlaceholder(/这份数据，有什么问题/).fill('看看这份数据');
     await page.getByRole('button', { name: '开始分析' }).click();
     await expect(page.getByText('看完了。')).toBeVisible();
 
@@ -691,7 +691,7 @@ test.describe('AI 分析 · 注入防护', () => {
     });
 
     await importThenOpenAnalysis(page);
-    await page.getByPlaceholder(/这份问卷数据/).fill('看看这份数据');
+    await page.getByPlaceholder(/这份数据，有什么问题/).fill('看看这份数据');
     await page.getByRole('button', { name: '开始分析' }).click();
     await expect(page.getByText('看完了。')).toBeVisible();
 
@@ -839,7 +839,7 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
     await mockMergeIssueStream(page);
     await importThenOpenAnalysis(page);
 
-    await page.getByPlaceholder(/这份问卷数据/).fill('这份数据有什么问题');
+    await page.getByPlaceholder(/这份数据，有什么问题/).fill('这份数据有什么问题');
     await page.getByRole('button', { name: '开始分析' }).click();
     await expect(page.getByText('还有 1 条未确认')).toBeVisible();
 
@@ -888,7 +888,7 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
     await mockMergeIssueStream(page);
     await importThenOpenAnalysis(page);
 
-    await page.getByPlaceholder(/这份问卷数据/).fill('这份数据有什么问题');
+    await page.getByPlaceholder(/这份数据，有什么问题/).fill('这份数据有什么问题');
     await page.getByRole('button', { name: '开始分析' }).click();
     await expect(page.getByText('还有 1 条未确认')).toBeVisible();
     await page.getByRole('button', { name: '修改' }).click();
@@ -998,7 +998,7 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
     });
 
     await importThenOpenAnalysis(page);
-    await page.getByPlaceholder(/这份问卷数据/).fill('先做一次清洗');
+    await page.getByPlaceholder(/这份数据，有什么问题/).fill('先做一次清洗');
     await page.getByRole('button', { name: '开始分析' }).click();
     await expect(page.getByText('还有 1 条未确认')).toBeVisible();
     await page.getByRole('button', { name: '接受' }).click();
@@ -1008,7 +1008,7 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
     // 工作数据变成 6 行（删掉 1 条完全重复），并等画像重算完
     await expect(page.getByTestId('data-context')).toContainText('6 行 × 5 列');
 
-    await page.getByPlaceholder(/这份问卷数据/).fill('再分析一次');
+    await page.getByPlaceholder(/这份数据，有什么问题/).fill('再分析一次');
     // 画像没重算完时提交按钮是禁用的；等它可用，确保摘要读的是新数据
     await expect(page.getByRole('button', { name: '开始分析' })).toBeEnabled();
     await page.getByRole('button', { name: '开始分析' }).click();
@@ -1027,7 +1027,7 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
     // 手机上侧栏换成顶部横条
     await page.getByTestId('mobile-nav').getByRole('link', { name: 'AI 分析' }).click();
     await expect(page).toHaveURL(/\/analysis$/);
-    await page.getByPlaceholder(/这份问卷数据/).fill('这份数据有什么问题');
+    await page.getByPlaceholder(/这份数据，有什么问题/).fill('这份数据有什么问题');
     await page.getByRole('button', { name: '开始分析' }).click();
     await expect(page.getByText('还有 2 条未确认')).toBeVisible();
 
@@ -1073,13 +1073,13 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
     });
 
     await importThenOpenAnalysis(page);
-    await page.getByPlaceholder(/这份问卷数据/).fill('第一次分析');
+    await page.getByPlaceholder(/这份数据，有什么问题/).fill('第一次分析');
     await page.getByRole('button', { name: '开始分析' }).click();
     // 半条工具调用留在界面上，界面应先诚实提示「模型没能把这一步发完」
     await expect(page.getByText('模型没能把这一步发完')).toBeVisible();
 
     // 再发一条：发送前应把残留调用补成失败结果，而不是让请求在转换历史时炸掉
-    await page.getByPlaceholder(/这份问卷数据/).fill('继续分析');
+    await page.getByPlaceholder(/这份数据，有什么问题/).fill('继续分析');
     await page.getByRole('button', { name: '开始分析' }).click();
     await expect(page.getByText('补齐中断记录后继续分析。')).toBeVisible();
     await expect(page.getByText(/Tool results are missing/)).toHaveCount(0);
@@ -1105,7 +1105,7 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
   test('检查页能按复核状态筛选，只关联有本地引用的具体问题', async ({ page }) => {
     await mockReviewStatusStream(page);
     await importThenOpenAnalysis(page);
-    await page.getByPlaceholder(/这份问卷数据/).fill('这份数据有什么问题');
+    await page.getByPlaceholder(/这份数据，有什么问题/).fill('这份数据有什么问题');
     await page.getByRole('button', { name: '开始分析' }).click();
     await page.getByRole('button', { name: '按此计划执行' }).click();
     await expect(page.getByText('还有 3 条未确认')).toBeVisible();
@@ -1156,7 +1156,7 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
   test('只记录人工确认时显示无数据改动，不给无引用问题标执行结果', async ({ page }) => {
     await mockReviewStatusStream(page);
     await importThenOpenAnalysis(page);
-    await page.getByPlaceholder(/这份问卷数据/).fill('这份数据有什么问题');
+    await page.getByPlaceholder(/这份数据，有什么问题/).fill('这份数据有什么问题');
     await page.getByRole('button', { name: '开始分析' }).click();
     await page.getByRole('button', { name: '按此计划执行' }).click();
     await expect(page.getByText('还有 3 条未确认')).toBeVisible();
@@ -1197,7 +1197,7 @@ test.describe('AI 分析 · 流式往返与人工确认', () => {
 
     // 再问一次：上一轮那两条不该还留在列表里，否则用户会执行到
     // 自己以为早就换掉的那批建议
-    await page.getByPlaceholder(/这份问卷数据/).fill('再看一遍');
+    await page.getByPlaceholder(/这份数据，有什么问题/).fill('再看一遍');
     await page.getByRole('button', { name: '开始分析' }).click();
 
     await expect(page.getByText('还有 2 条未确认')).toBeVisible();

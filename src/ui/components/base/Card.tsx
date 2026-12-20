@@ -9,7 +9,7 @@ export function Card({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(22,33,31,0.04)]',
+        'rounded-3xl bg-surface shadow-[0_22px_54px_rgba(20,20,20,0.055),0_0_0_1px_rgba(20,20,20,0.025)]',
         className,
       )}
       {...rest}
@@ -21,7 +21,7 @@ export function CardHeader({ className, ...rest }: HTMLAttributes<HTMLDivElement
   return (
     <div
       className={cn(
-        'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 border-b border-line px-5 py-4',
+        'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 border-b border-line/80 px-6 py-5',
         className,
       )}
       {...rest}
@@ -30,9 +30,14 @@ export function CardHeader({ className, ...rest }: HTMLAttributes<HTMLDivElement
 }
 
 export function CardTitle({ className, ...rest }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn('text-lg font-semibold tracking-tight text-ink', className)} {...rest} />;
+  return (
+    <h2
+      className={cn('text-[19px] font-semibold tracking-[-0.02em] text-ink', className)}
+      {...rest}
+    />
+  );
 }
 
 export function CardBody({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('px-5 py-4', className)} {...rest} />;
+  return <div className={cn('px-6 py-5', className)} {...rest} />;
 }

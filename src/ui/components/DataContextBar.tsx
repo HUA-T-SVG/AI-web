@@ -8,6 +8,13 @@ import { useProvenanceStore } from '@/ui/stores/provenanceStore';
 import { useScenarioStore } from '@/ui/stores/scenarioStore';
 import { scenarioById } from '@/ui/lib/scenarios';
 
+const PAGE_LABELS: Readonly<Record<string, string>> = {
+  '/analysis': 'AI 分析',
+  '/check': '质量检查',
+  '/export': '报告与导出',
+  '/rules': '领域规则库',
+};
+
 /**
  * 全局文件上下文条（设计文档第一节）。
  *
@@ -31,7 +38,7 @@ export function DataContextBar() {
   const scenario = scenarioById(selectedScenarioId);
   const appliedSteps = useProvenanceStore((state) => state.steps.length);
 
-  if (parseResult === null || pathname === '/import') return null;
+  if (parseResult === null || pathname === '/' || pathname === '/import') return null;
 
   const { meta } = parseResult;
   // 清洗后行×列可能已经变了，显示当前工作数据而不是最初的导入数据
@@ -50,35 +57,46 @@ export function DataContextBar() {
   return (
     <div
       data-testid="data-context"
-      className="border-b border-line bg-surface/90 px-4 py-2 backdrop-blur sm:px-6 lg:px-10"
+      className="px-4 pt-4 sm:px-6 lg:px-10"
     >
-      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
-        <FileSpreadsheet className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-        <span className="max-w-[40ch] truncate font-medium text-ink" title={meta.fileName}>
-          {meta.fileName}
-        </span>
-        <span aria-hidden="true">·</span>
-        <span className="tabular-nums">
-          {dataset.rowCount.toLocaleString('zh-CN')} 行 × {dataset.columns.length} 列
-        </span>
-        <Badge tone={appliedSteps > 0 ? 'brand' : 'neutral'}>
-          {appliedSteps > 0 ? '清洗后数据' : '原始数据'}
-        </Badge>
-        <Badge tone="neutral">数据版本 v{dataVersion}</Badge>
-        {isSample ? <Badge tone="medium">示例数据</Badge> : null}
-        {scenario !== null ? (
-          <Badge tone="neutral" data-testid="scenario-badge">
-            场景：{scenario.title}
-          </Badge>
-        ) : null}
-        <Badge tone={verdict.tone}>{verdict.text}</Badge>
-        {staleCheck ? <Badge tone="medium">检查结论属于 v{checksVersion}</Badge> : null}
-        {restored !== null ? (
-          <span className="inline-flex items-center gap-1">
-            <History className="h-3.5 w-3.5" aria-hidden="true" />
-            本机恢复的数据
+      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 text-xs">
+          <span
+            className="h-1.5 w-1.5 rounded-full bg-ai-500 shadow-[0_0_0_4px_rgba(255,105,0,0.1)]"
+            aria-hidden="true"
+          />
+          <span className="text-ink-muted">工作台</span>
+          <span className="text-line-strong" aria-hidden="true">/</span>
+          <span className="font-semibold text-ink">{PAGE_LABELS[pathname] ?? '分析'}</span>
+        </div>
+        <div className="flex max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 rounded-full bg-surface/80 px-3.5 py-1.5 text-[11px] text-ink-muted shadow-[0_8px_24px_rgba(20,20,20,0.05),0_0_0_1px_rgba(20,20,20,0.035)] backdrop-blur">
+          <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
+          <span className="max-w-[32ch] truncate font-medium text-ink" title={meta.fileName}>
+            {meta.fileName}
           </span>
-        ) : null}
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums">
+            {dataset.rowCount.toLocaleString('zh-CN')} 行 × {dataset.columns.length} 列
+          </span>
+          <Badge tone={appliedSteps > 0 ? 'brand' : 'neutral'}>
+            {appliedSteps > 0 ? '清洗后数据' : '原始数据'}
+          </Badge>
+          <Badge tone="neutral">数据版本 v{dataVersion}</Badge>
+          {isSample ? <Badge tone="medium">示例数据</Badge> : null}
+          {scenario !== null ? (
+            <Badge tone="neutral" data-testid="scenario-badge">
+              场景：{scenario.title}
+            </Badge>
+          ) : null}
+          <Badge tone={verdict.tone}>{verdict.text}</Badge>
+          {staleCheck ? <Badge tone="medium">检查结论属于 v{checksVersion}</Badge> : null}
+          {restored !== null ? (
+            <span className="inline-flex items-center gap-1">
+              <History className="h-3.5 w-3.5" aria-hidden="true" />
+              本机恢复的数据
+            </span>
+          ) : null}
+        </div>
       </div>
     </div>
   );
