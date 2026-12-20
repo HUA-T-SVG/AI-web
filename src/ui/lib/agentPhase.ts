@@ -290,6 +290,7 @@ const TOOL_LABELS: Record<string, string> = {
   'tool-submit_issue': '提交问题清单',
   'tool-query_rules': '检索领域规则',
   'tool-ask_clarification': '向你确认信息',
+  'tool-recommend_chart': '推荐图表',
   'dynamic-tool': '调用工具',
 };
 
@@ -330,6 +331,7 @@ const RECOVERABLE_ERROR_SIGNS = [
   '本轮已经追问过',
   '超出已确认的检查范围',
   '本轮检查计划已经确认',
+  '推荐图表参数不合法',
 ];
 
 /**

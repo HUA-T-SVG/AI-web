@@ -30,6 +30,7 @@ import { createEvidenceLedger, type EvidenceLedger } from '@/ui/lib/conclusionEv
 import { useReviewStore } from '@/ui/stores/reviewStore';
 import { TOOL_INPUT_SCHEMAS } from '@/agent/shared/toolSchemas';
 import type { ClarificationToolOutput } from '@/agent/shared/outbound';
+import type { RecommendedChart } from '@/ui/lib/recommendedCharts';
 import {
   CLARIFICATION_STEP_VIOLATION_TEXT,
   clarificationSharesStep,
@@ -39,6 +40,7 @@ import {
 import { ClarificationPanel } from '@/ui/components/ClarificationPanel';
 import { CheckPlanPanel } from '@/ui/components/CheckPlanPanel';
 import { IssueReview } from '@/ui/components/IssueReview';
+import { RecommendedChartCard } from '@/ui/components/RecommendedChartCard';
 import { Badge } from '@/ui/components/base/Badge';
 import { Button } from '@/ui/components/base/Button';
 import { Card, CardBody, CardHeader, CardTitle } from '@/ui/components/base/Card';
@@ -54,13 +56,19 @@ const SUPPORTED_TOOLS = [
   'submit_issue',
   'query_rules',
   'ask_clarification',
+  'recommend_chart',
 ] as const;
 
 const summaryCache = new WeakMap<Dataset, { fileName: string; block: string }>();
 type SupportedTool = (typeof SUPPORTED_TOOLS)[number];
 
 /** 首次进入时的意图入口：点一下填进输入框，不替用户直接发送 */
-const QUICK_INTENTS = ['全面检查这份数据', '重点检查缺失与重复', '有没有需要归并的同义写法'];
+const QUICK_INTENTS = [
+  '全面检查这份数据',
+  '重点检查缺失与重复',
+  '有没有需要归并的同义写法',
+  '全面检查并推荐图表',
+];
 
 function isSupportedTool(name: string): name is SupportedTool {
   return (SUPPORTED_TOOLS as readonly string[]).includes(name);
@@ -117,8 +125,26 @@ function TextPart({ text }: { text: string }) {
   );
 }
 
-function ToolPart({ part, waiting }: { part: ToolPartView; waiting?: boolean }) {
+function ToolPart({
+  part,
+  waiting,
+  chart,
+}: {
+  part: ToolPartView;
+  waiting?: boolean;
+  chart?: RecommendedChart;
+}) {
   const label = describeToolPart(part.type);
+
+  if (part.type === 'tool-recommend_chart' && part.state === 'output-available') {
+    return chart ? (
+      <RecommendedChartCard chart={chart} />
+    ) : (
+      <p className="rounded-lg bg-canvas px-3 py-2 text-xs text-ink-muted">
+        图表数据只保留在当前浏览器会话中；请让 AI 重新推荐一次。
+      </p>
+    );
+  }
 
   // 提交问题这一项要说清提交的是哪条问题。三张一模一样的「提交问题清单 · 完成」
   // 卡片等于什么都没说，用户不知道刚才发生了什么
@@ -201,6 +227,7 @@ function ToolPart({ part, waiting }: { part: ToolPartView; waiting?: boolean }) 
 
 export function AgentPanel() {
   const [input, setInput] = useState('');
+  const [recommendedCharts, setRecommendedCharts] = useState<Record<string, RecommendedChart>>({});
   const [decisionQuestions, setDecisionQuestions] = useState<ReadonlyMap<string, Clarification>>(() => new Map());
   /** 追问里确认口径后的成功提示：告诉用户「口径已存、已用新口径重开一轮」 */
   const [policyNotice, setPolicyNotice] = useState('');
@@ -412,6 +439,12 @@ export function AgentPanel() {
           }
           if (toolName === 'plan_checks') {
             usePlanStore.getState().setPlan(result.output as CheckPlan, snapshot.version);
+          }
+          if (toolName === 'recommend_chart' && result.chart) {
+            // 图表数值只保存在当前浏览器会话里，不回填给模型；
+            // 同一个 toolCallId 下次渲染时用这份模型重画。
+            const chart = result.chart;
+            setRecommendedCharts((previous) => ({ ...previous, [toolCall.toolCallId]: chart }));
           }
 
           // 不 await：await 会和 sendAutomaticallyWhen 抢同一个时机，
@@ -781,7 +814,8 @@ export function AgentPanel() {
                     if (part.type.startsWith('tool-') || part.type === 'dynamic-tool') {
                       const toolPart = part as ToolPartView;
                       return <ToolPart key={index} part={toolPart}
-                        waiting={!!toolPart.toolCallId && decisionQuestions.has(toolPart.toolCallId)} />;
+                        waiting={!!toolPart.toolCallId && decisionQuestions.has(toolPart.toolCallId)}
+                        chart={toolPart.toolCallId === undefined ? undefined : recommendedCharts[toolPart.toolCallId]} />;
                     }
                     return null;
                   })}

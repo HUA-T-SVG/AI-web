@@ -201,4 +201,15 @@ describe('系统指令', () => {
     expect(SYSTEM_INSTRUCTIONS).toContain('synonymCheck.status');
     expect(SYSTEM_INSTRUCTIONS).toContain('不能当作已经查过语义');
   });
+
+  it('图表建议只在用户明确要求时使用，且不能替代检查结论', () => {
+    for (const keyword of [
+      'recommend_chart',
+      '最多 3 张',
+      '图表不能替代检查结论',
+      '用户明确要求',
+    ]) {
+      expect(SYSTEM_INSTRUCTIONS, `图表建议里缺少「${keyword}」`).toContain(keyword);
+    }
+  });
 });

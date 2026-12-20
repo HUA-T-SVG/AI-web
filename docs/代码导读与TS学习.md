@@ -11668,7 +11668,7 @@ it('超过 8 条被拦下 —— 与 submit_issue 同一个载荷理由', async 
 
 **⑨ 顺带补齐模块 22 那张工具表**
 
-模块 22 的工具表只列了三个，现在交给模型的是五个（`src/agent/server/tools.ts`）：
+模块 22 的工具表只列了三个，现在交给模型的是七个（`src/agent/server/tools.ts`）：
 
 | 工具 | 输入契约 | 干什么 | 谁在浏览器执行 |
 | --- | --- | --- | --- |
@@ -11677,6 +11677,8 @@ it('超过 8 条被拦下 —— 与 submit_issue 同一个载荷理由', async 
 | `describe_column` | `{ column }` | 看单列画像 | 调 `columnDetailForModel`（样例换形状） |
 | `submit_issue` | `issueSchema` | 提交一条问题 | 校验 checkId / 列名后原样返回 |
 | `query_rules` | `{ query, columns?, subject? }` | 检索领域规则库 | `loadRuleIndex` + `retrieveRules`，结果过白名单 |
+| `ask_clarification` | `clarificationSchema` | 向用户提问，暂停等待回答 | 界面直接呈现，不执行计算 |
+| `recommend_chart` | `{ kind, column?, title, reason }` | 按白名单选图种与字段，推荐一张本地图表 | 执行器校验并计算图表模型；图表数据只留在浏览器，可下载 PNG |
 
 `query_rules` 的契约里有一处细节值得记：`subject` 是**可选**且被 `.describe()` 明确劝退的（「不确定就不要传：不传时全部学科的规则都可被召回，只是不做加权」），因为它只是一个加权信号；而一旦传了就要校验 —— 编造的学科名会被拦下并告知「现有学科：…」（`toolExecutors.ts:179`），理由与列名、检查项完全一致：**编造的值不能静默退化，否则模型会以为「已经按学科筛过了」。**
 
@@ -11788,6 +11790,8 @@ const SUPPORTED_TOOLS = [
   'describe_column',
   'submit_issue',
   'query_rules',
+  'ask_clarification',
+  'recommend_chart',
 ] as const;
 type SupportedTool = (typeof SUPPORTED_TOOLS)[number];
 
@@ -11800,11 +11804,11 @@ function isSupportedTool(name: string): name is SupportedTool {
 
 - **`as const`** 让数组元素保持字面量类型（`'plan_checks'`），而不是被放宽成 `string`。没有它，`(typeof SUPPORTED_TOOLS)[number]` 就是 `string`，联合类型白做。
 - **`(typeof SUPPORTED_TOOLS)[number]`** 的读法：`typeof` 在类型位置取「这个值的类型」（一个元组），`[number]` 取「用任意数字下标去索引它得到的类型」—— 也就是所有元素的联合。这是「从数组推出联合类型」的标准写法，和模块 22 的 `keyof typeof TOOL_INPUT_SCHEMAS` 是同一族技巧（一个取键、一个取元素）。
-- **`name is SupportedTool`** 是**类型谓词**（type predicate）。普通函数 `function f(name: string): boolean` 返回 `true` 之后，TS 仍然认为 `name` 是 `string`；写成 `name is SupportedTool`，调用处在 `if (isSupportedTool(toolName))` 里面就会把 `toolName` **收窄**成那五个字面量。这就是「运行时判断 + 编译期收窄」用一句话同时完成。
+- **`name is SupportedTool`** 是**类型谓词**（type predicate）。普通函数 `function f(name: string): boolean` 返回 `true` 之后，TS 仍然认为 `name` 是 `string`；写成 `name is SupportedTool`，调用处在 `if (isSupportedTool(toolName))` 里面就会把 `toolName` **收窄**成那七个字面量。这就是「运行时判断 + 编译期收窄」用一句话同时完成。
 
 `(SUPPORTED_TOOLS as readonly string[])` 那个断言是无奈之举：`readonly ['a','b']` 的 `.includes` 参数类型被推成 `'a' | 'b'`，传一个任意 `string` 进不去。断言成 `readonly string[]` 是为了「查一个外来字符串」，不是偷懒。
 
-**代价要说清，而且这里恰好有一个真实缺口**：这一步放弃了类型检查，所以这五个字面量必须和契约表保持一致 —— 但**没有任何测试直接守住 `SUPPORTED_TOOLS` 与 `TOOL_INPUT_SCHEMAS` 的一致**。服务端加了新工具而这里漏改时，`isSupportedTool` 会返回 `false`，走进 AgentPanel 那条早退、回填一句「界面还不认识工具 X」（可读的降级，不会白屏），但功能就是用不了。真正被遍历测试守住的是**中文文案表** `TOOL_LABELS`（见 ⑩），不是这份白名单。**两条名单的一致目前靠人，登记为小账。**
+**代价要说清，而且这里恰好有一个真实缺口**：这一步放弃了类型检查，所以这七个字面量必须和契约表保持一致 —— 但**没有任何测试直接守住 `SUPPORTED_TOOLS` 与 `TOOL_INPUT_SCHEMAS` 的一致**。服务端加了新工具而这里漏改时，`isSupportedTool` 会返回 `false`，走进 AgentPanel 那条早退、回填一句「界面还不认识工具 X」（可读的降级，不会白屏），但功能就是用不了。真正被遍历测试守住的是**中文文案表** `TOOL_LABELS`（见 ⑩），不是这份白名单。**两条名单的一致目前靠人，登记为小账。**
 
 ### 答辩可能怎么问
 
@@ -13835,7 +13839,7 @@ Python 对照：`asyncio.wait_for` + `try/finally` 里取消任务、摘回调�
 
 ### 这个模块干什么
 
-`ask_clarification` 是第六个客户端工具，但它和另外五个都不一样：它**不执行任何计算**，唯一作用是把「模型想问你一件事」变成界面的暂停点。模型在分析中途发现摘要里没有、但会改变结论的领域信息（缺失值编码、单位、量表方向等）时调用它，界面弹出 1–3 道题；你回答或跳过后，回答以 **tool-result** 回填，模型自动继续分析。
+`ask_clarification` 是客户端工具之一，但它和大部分工具都不一样：它**不执行任何计算**，唯一作用是把「模型想问你一件事」变成界面的暂停点。模型在分析中途发现摘要里没有、但会改变结论的领域信息（缺失值编码、单位、量表方向等）时调用它，界面弹出 1–3 道题；你回答或跳过后，回答以 **tool-result** 回填，模型自动继续分析。
 
 关键文件：`src/agent/shared/schemas.ts`（`clarificationSchema`：1–3 题、单题 ≤120 字、选项 ≤6）/ `src/agent/shared/outbound.ts`（第三条出站通道，只放行问题与回答、单题 ≤500 字）/ `src/ui/lib/clarifications.ts`（暂停派生与草稿整形，纯函数）/ `src/ui/components/ClarificationPanel.tsx`（追问卡片）/ `src/ui/components/AgentPanel.tsx`（暂停点本身：`onToolCall` 里刻意 `return`，不回填）。
 
