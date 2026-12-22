@@ -33,6 +33,12 @@ test('可将 999 明确确认为有效值，恢复后保留依据且不提供转
   const saved = panel.getByTestId('dictionary-code');
   await expect(saved).toContainText('「成绩」的有效值「999」');
   await expect(saved.getByRole('button', { name: '试算缺失口径' })).toHaveCount(0);
+  const trial = page.getByTestId('impact-trial');
+  await trial.locator('summary').click();
+  await trial.getByLabel('试算指标').selectOption('成绩');
+  await trial.getByLabel('疑似缺失码').fill('999');
+  await expect(trial).toContainText('本批已确认该值有效');
+  await expect(trial.getByRole('button', { name: '试算影响' })).toBeDisabled();
   await page.reload();
   await panel.locator('summary').click();
   await expect(saved).toContainText(quote);
@@ -76,9 +82,10 @@ test('数据字典先核对再执行：只发送字典和列名，范围检查�
   const savedCode = panel.getByTestId('dictionary-code');
   await savedCode.getByRole('button', { name: '试算缺失口径' }).click();
   const preview = savedCode.getByTestId('dictionary-code-preview');
+  await expect(preview.getByTestId('research-impact-trial')).toContainText('总体标准差');
   await expect(preview).toContainText('本地匹配 1 行');
-  await expect(preview.getByRole('row', { name: /保留原值/ })).toContainText('0%');
-  await expect(preview.getByRole('row', { name: /转为缺失/ })).toContainText('25%');
+  await expect(preview.getByRole('row', { name: /^保留原值/ })).toContainText('0%');
+  await expect(preview.getByRole('row', { name: /^转为缺失/ })).toContainText('25%');
   await expect(savedCode.getByRole('button', { name: '采用此口径' })).toHaveCount(0);
 
   await page.reload();

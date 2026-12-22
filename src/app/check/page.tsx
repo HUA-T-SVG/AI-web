@@ -12,6 +12,7 @@ import { scenarioById } from '@/ui/lib/scenarios';
 import { ColumnProfilePanel } from '@/ui/components/ColumnProfilePanel';
 import { CoverageMap } from '@/ui/components/CoverageMap';
 import { DataDictionaryPanel } from '@/ui/components/DataDictionaryPanel';
+import { ImpactTrial } from '@/ui/components/ImpactTrial';
 import { DataTable } from '@/ui/components/DataTable';
 import { IssueDetailPanel } from '@/ui/components/IssueDetailPanel';
 import { IssueList } from '@/ui/components/IssueList';
@@ -412,6 +413,7 @@ export default function CheckPage() {
 
         <DataDictionaryPanel key={dataVersion} dataset={workingDataset} dataVersion={dataVersion}
           canApply={checksStatus === 'done' && checksVersion === dataVersion} />
+        <ImpactTrial key={'impact-' + dataVersion} dataset={workingDataset} rules={currentRules} codes={currentCodes} />
 
         {/* 覆盖地图回答「查到什么程度」：问题清单只说明报了什么，不能说明查了什么 */}
         <CoverageMap />

@@ -23,6 +23,7 @@ import { useRangeRuleStore } from '@/ui/stores/rangeRuleStore';
 import { canReviewCleaning, canReviewComparison, reviewHeldByClarification, useReviewStore } from '@/ui/stores/reviewStore';
 import { buildCoverageMap } from '@/ui/lib/coverageMap';
 import { buildReadableReport } from '@/ui/lib/report';
+import { ResearchImpactPanel, useImpactAnalysis } from './ResearchImpactPanel';
 import { formatMethodDraftMarkdown, type MethodDraftKnowledgeBase } from '@/ui/lib/methodDraft';
 import { actionDisplayName, type Dataset } from '@/core';
 import { APP_VERSION, buildProvenanceDetails, buildProvenanceScript, datasetFingerprint, toCsv } from '@/scriptgen';
@@ -77,6 +78,8 @@ export function ExportPanel() {
   const original = useProvenanceStore((state) => state.original);
   const steps = useProvenanceStore((state) => state.steps);
   const dataChanged = current !== null && original !== null && current !== original;
+  const analysis = useImpactAnalysis(original, dataChanged ? current : null);
+  const researchImpact = analysis.impact;
   const skipped = useProvenanceStore((state) => state.skipped);
   const sessionStartedAt = useProvenanceStore((state) => state.sessionStartedAt);
   const undo = useProvenanceStore((state) => state.undo);
@@ -302,6 +305,7 @@ export function ExportPanel() {
   const readableReport = useMemo(() => {
     if (!current || !original || !provenance) return null;
     return buildReadableReport({
+      researchImpact,
       sourceFileName: sourceFileName ?? '原始数据.csv',
       dataVersion,
       // 预览的「生成时间」跟着数据/结论变化重算；同一份内容在多次渲染间保持稳定
@@ -341,6 +345,7 @@ export function ExportPanel() {
       knowledgeBase: ruleLibraryStats,
     });
   }, [
+    researchImpact,
     current,
     original,
     provenance,
@@ -460,6 +465,7 @@ export function ExportPanel() {
             </dd>
           </div>
         </dl>
+        {dataChanged && <ResearchImpactPanel scope="result" analysis={analysis} />}
 
         <p className="mt-3 text-xs leading-relaxed text-ink-muted">
           已应用 {steps.length} 条动作
@@ -604,7 +610,7 @@ export function ExportPanel() {
                 onClick={() =>
                   download(
                     `处理留痕-${stamp()}.json`,
-                    `${JSON.stringify({ ...provenance, generatedScript: generateScript() }, null, 2)}\n`,
+                    `${JSON.stringify({ ...provenance, researchImpact, generatedScript: generateScript() }, null, 2)}\n`,
                     'application/json',
                   )
                 }

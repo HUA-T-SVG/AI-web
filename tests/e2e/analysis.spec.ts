@@ -267,6 +267,7 @@ test('AI 依据可核对，口径先试算再执行，报告保留选择与理�
   await expect(comparison).toContainText('22.22%');
   await expect(comparison).toContainText('11.11%');
   await expect(comparison.getByTestId('comparison-delta')).toContainText('增加 11.11 个百分点');
+  await expect(comparison.getByTestId('research-impact-trial')).toContainText('有效数值样本 8 → 7');
   await expect(evidence.locator('[data-focused-row=true]')).toContainText('999');
   await expect(comparison.getByRole('button', { name: '采用此口径' })).toBeDisabled();
   await comparison.getByRole('textbox', { name: /选择理由/ }).fill('数据字典规定 999 表示缺考');
@@ -287,6 +288,9 @@ test('AI 依据可核对，口径先试算再执行，报告保留选择与理�
   await other.getByRole('button', { name: '拒绝' }).click();
   await other.getByRole('button', { name: '确认拒绝' }).click();
   await expect(page.getByTestId('cleaning-preview')).toContainText('改动 1 个单元格');
+  const batch = page.getByTestId('research-impact-batch');
+  await batch.getByLabel('分析指标').selectOption('成绩');
+  await expect(batch).toContainText('有效数值样本 8 → 7');
   await page.getByRole('button', { name: /执行清洗/ }).click();
   await expect(page.getByTestId('cleaning-outcome')).toContainText('改动 1 个单元格');
   await expect(evidence).toContainText('历史依据');
@@ -297,6 +301,17 @@ test('AI 依据可核对，口径先试算再执行，报告保留选择与理�
   await expect(report).toContainText('已记录执行：转为缺失');
   await expect(report).toContainText('数据字典规定 999 表示缺考');
   await expect(report).toContainText('保留并标记复核：有效数值样本 8');
+  await expect(report).toContainText('科研结论影响分析（仅此口径试算）');
+  const result = page.getByTestId('research-impact-result');
+  await result.getByLabel('分析指标').selectOption('成绩');
+  await expect(page.getByTestId('report-research-impact')).toContainText('有效数值样本 8 → 7');
+  const jsonEvent = page.waitForEvent('download');
+  await page.getByRole('button', { name: '处理留痕（JSON）' }).click();
+  const json = JSON.parse(readFileSync(await (await jsonEvent).path(), 'utf8'));
+  expect(json.researchImpact.after.numeric).toBe(7);
+  expect(json.steps[0].comparison.impact.before.numeric).toBe(8);
+  await result.getByLabel('分析指标').selectOption('');
+  await expect(page.getByTestId('report-research-impact')).toHaveCount(0);
   const downloadEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: '清洗后数据（CSV）' }).click();
   const download = await downloadEvent;
