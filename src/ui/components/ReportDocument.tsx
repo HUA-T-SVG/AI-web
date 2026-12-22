@@ -243,6 +243,12 @@ export function ReportDocument({ report }: { report: ReadableReport }) {
         )}
       </section>
 
+      {report.researchImpact && (
+        <section className="mt-4 space-y-1 border-t border-line pt-3 text-xs [overflow-wrap:anywhere]" data-testid="report-research-impact">
+          <h4 className="font-medium text-ink">{report.researchImpact.title}</h4>
+          {report.researchImpact.lines.map((line, index) => <p key={index}>{line}</p>)}
+        </section>
+      )}
       {report.comparisons.length > 0 ? (
         <section className="mt-4 border-t border-line pt-3" data-testid="report-comparisons">
           <h4 className="text-xs font-medium text-ink">清洗口径对比</h4>

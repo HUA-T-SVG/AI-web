@@ -11,6 +11,7 @@ import {
 } from './methodDraft';
 import { checkLabel } from './checkLabels';
 import { COMPARISON_LABELS, containsComparisonCode, formatComparisonMean, formatComparisonRate } from './cleaningComparison';
+import { impactReport } from './researchImpact';
 
 /**
  * 可读报告的数据装配（设计文档第三轮「可读 PDF / Word 报告」）。
@@ -347,6 +348,7 @@ function toReportCoverage(map: CoverageMap): ReportCoverage {
 }
 
 export interface ReadableReport {
+  researchImpact?: ReportComparison;
   title: string;
   /** 报告对应的文件名与数据版本。单独给出，组件不必按 meta 的下标去猜 */
   sourceFileName: string;
@@ -376,6 +378,7 @@ export interface ReadableReport {
 export type ReportChecksStatus = 'idle' | 'running' | 'done' | 'failed';
 
 export interface ReadableReportInput {
+  researchImpact?: import('@/core/researchImpact').ResearchImpact;
   sourceFileName: string;
   dataVersion: number;
   /** ISO 时间。由调用方传入，纯函数里不读时钟，测试才能确定 */
@@ -683,6 +686,7 @@ export function buildReadableReport(input: ReadableReportInput): ReadableReport 
     steps,
     decisions,
     comparisons,
+    ...(input.researchImpact ? { researchImpact: impactReport(input.researchImpact, 'result') } : {}),
     risks,
     staleNotices: buildStaleNotices({
       dataVersion: input.dataVersion,
@@ -741,6 +745,7 @@ function toReportComparison(comparison: CleaningComparisonDecision, applied: boo
       `${applied ? '已记录执行' : '已选择，尚未执行'}：${COMPARISON_LABELS[choice]}。匹配 ${matchingRows} 行。理由：${reason}`,
       ...([['as-missing', asMissing], ['keep', keep]] as const).map(([key, metrics]) =>
         `${COMPARISON_LABELS[key]}：有效数值样本 ${metrics.validNumeric}，缺失率 ${formatComparisonRate(metrics.missingRate)}（${metrics.missing} 行），均值 ${formatComparisonMean(metrics.mean)}。`),
+      ...(comparison.impact ? ['科研结论影响分析（仅此口径试算）', ...impactReport(comparison.impact, 'trial').lines] : []),
     ],
   };
 }

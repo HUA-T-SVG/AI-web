@@ -1,4 +1,5 @@
 import { inflateRawSync } from 'node:zlib';
+import { analyzeImpact } from '@/core/researchImpact';
 import { describe, expect, it } from 'vitest';
 import type { Provenance } from '@/scriptgen';
 import { buildReadableReport, type ReadableReportInput } from './report';
@@ -243,6 +244,19 @@ describe('Word 报告末尾附方法草稿', () => {
       text: METHOD_DRAFT_DISCLAIMER,
     });
   });
+});
+
+it('Word 保存原始与当前的比较及组间反转，未选择分析时不输出这一节', async () => {
+  const dataset = (score: number | null) => ({ rowCount: 3, columns: [
+    { name: '组别', values: ['A', 'A', 'B'] }, { name: '成绩', values: [60, score, 80] },
+  ] });
+  const { impact } = analyzeImpact(dataset(999), dataset(null), '成绩', '组别');
+  const report = sampleReport({ researchImpact: impact });
+  const xml = readDocxDocumentXml(Buffer.from(await buildReportDocx(report)));
+  expect(xml).toContain('科研结论影响分析（原始数据 → 当前数据）');
+  expect(xml).toContain('组间均值高低发生反转');
+  expect(xml).toContain('「A」有效样本 2 → 1');
+  expect(sampleReport().researchImpact).toBeUndefined();
 });
 
 it('Word 保留两种试算结果、人工理由及保留原值的复核提醒', async () => {

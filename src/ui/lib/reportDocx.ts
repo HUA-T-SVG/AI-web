@@ -257,6 +257,11 @@ export async function createReportDocument(
     }
   }
 
+  if (report.researchImpact) {
+    children.push(heading(report.researchImpact.title));
+    for (const line of report.researchImpact.lines) children.push(paragraph(line));
+  }
+
   if (report.comparisons.length > 0) {
     children.push(heading('清洗口径对比'));
     for (const { title, lines } of report.comparisons) {

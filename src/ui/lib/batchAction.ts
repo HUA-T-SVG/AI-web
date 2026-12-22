@@ -5,7 +5,8 @@ import { confirmedValueMeaning, type BatchPolicy } from './batchPolicy';
 export function missingCodePolicyError(policy: BatchPolicy, column: string, code: string): string | null {
   const meaning = confirmedValueMeaning(policy.rules, policy.codes, column, code);
   if (meaning === 'valid') return '本批已确认该值有效，不能按缺失处理。';
-  if (meaning !== 'missing' && policy.codes[column]?.some((entry) => entry.kind !== 'valid')) {
+  if (meaning !== 'missing' && Object.hasOwn(policy.codes, column) &&
+    policy.codes[column]?.some((entry) => entry.kind !== 'valid')) {
     return '该编码与本批已确认的缺失占位码不同。如需变更，请先核对并更新本批口径。';
   }
   return null;

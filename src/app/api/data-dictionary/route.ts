@@ -1,3 +1,4 @@
+import { readBoundedJson } from '@/agent/server/readBoundedJson';
 import { generateText, tool } from 'ai';
 import { dictionaryRequestSchema, dictionaryResponseSchema } from '@/agent/shared/dataDictionary';
 import { getChatModel, isLlmConfigured, llmConfigHint } from '@/agent/server/provider';
@@ -13,36 +14,12 @@ const system = `从用户粘贴的数据字典提取候选规则。只调用 dra
 只提取明确写出的单字段规则：含边界的数值范围（不要把开区间强行改成闭区间）、穷举的允许值清单、明确声明的缺失占位码、明确要保留的有效码值。单位换算、跨字段、日期和不完整清单无法表达，跳过；整句有条件或例外就跳过，不得截去限定语。
 每条 quote 逐字截取 text 中一个完整的规则片段，必须包含字段和实际约束；不要拼接、补字、改写。field 原样使用 quote 里出现的字段名，不推测别名，不翻译。文本中存在相互矛盾的声明时分别提交，交给用户核对。仅当原文明确说明是缺失、缺考、未填写等缺失含义时才给 missing-code；仅当原文明确给出某个编码是有效值或应当保留时才给 valid-code（例如「成绩：999 是实际得分，不是缺考」）。不能仅凭一个值超出或落入范围推测它的含义。「缺失含义未确认」或单独说「不是缺考」也不足以认定有效。所有编码保持原样字符串（例如前导零）。没有合适规则时返回空数组。`;
 
-async function readBoundedJson(request: Request): Promise<unknown> {
-  if (Number(request.headers.get('content-length')) > MAX_REQUEST_BYTES) throw new RangeError();
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const decoder = new TextDecoder('utf-8', { fatal: true });
-  let body = '';
-  let size = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_REQUEST_BYTES) {
-        void reader.cancel().catch(() => undefined);
-        throw new RangeError();
-      }
-      body += decoder.decode(value, { stream: true });
-    }
-    return JSON.parse(body + decoder.decode()) as unknown;
-  } finally {
-    reader.releaseLock();
-  }
-}
-
 export async function POST(request: Request) {
   if (!isLlmConfigured()) return Response.json({ error: llmConfigHint() }, { status: 503 });
 
   let data: unknown;
   try {
-    data = await readBoundedJson(request);
+    data = await readBoundedJson(request, MAX_REQUEST_BYTES);
   } catch (error) {
     return error instanceof RangeError
       ? Response.json({ error: '字典请求太大，请分段提取。' }, { status: 413 })

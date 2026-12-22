@@ -1,11 +1,12 @@
 'use client';
 
 import { useId, useState } from 'react';
-import type { CleaningAction, CleaningComparison, CleaningComparisonDecision, Dataset } from '@/core';
+import type { CleaningAction, CleaningComparisonDecision, Dataset } from '@/core';
 import {
-  actionForComparison, compareMissingCode, COMPARISON_LABELS, formatComparisonMean, formatComparisonRate,
+  actionForComparison, trialMissingCode, COMPARISON_LABELS, formatComparisonMean, formatComparisonRate,
 } from '@/ui/lib/cleaningComparison';
 import { Button } from './base/Button';
+import { ResearchImpactPanel, useImpactAnalysis } from './ResearchImpactPanel';
 
 /** 本次试算实际会改哪些行 —— 只给数量时，用户不知道 0999 有没有被算进去。 */
 function matchedRowsText(indices: readonly number[] | undefined): string {
@@ -27,7 +28,9 @@ export function CleaningComparisonPanel({
 }) {
   const id = useId();
   const [code, setCode] = useState(suggestedCode ?? '');
-  const [result, setResult] = useState<CleaningComparison | null>(null);
+  const [trial, setResult] = useState<ReturnType<typeof trialMissingCode>>(null);
+  const result = trial?.comparison;
+  const analysis = useImpactAnalysis(dataset, trial?.comparison.matchingRows ? trial.dataset : null, column);
   const [choice, setChoice] = useState<CleaningComparisonDecision['choice'] | null>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -43,7 +46,7 @@ export function CleaningComparisonPanel({
         <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
           event.preventDefault();
           const policyError = checkCode?.(code.trim());
-          const comparison = policyError ? null : compareMissingCode(dataset, column, code.trim());
+          const comparison = policyError ? null : trialMissingCode(dataset, column, code.trim());
           setResult(comparison);
           setChoice(null);
           setReason('');
@@ -90,6 +93,7 @@ export function CleaningComparisonPanel({
             <p>均值只用可解析的数值，带前导零的编号不计入。缺失率以当前数据行数为分母。试算只衡量本条口径的影响。</p>
             {result.matchingRows > 0 ? (
               <>
+                <ResearchImpactPanel scope="trial" analysis={analysis} />
                 <label className="block" htmlFor={`${id}-reason`}>
                   选择理由（会写入报告）
                   <textarea id={`${id}-reason`} value={reason} maxLength={200} rows={2}
@@ -98,7 +102,7 @@ export function CleaningComparisonPanel({
                 </label>
                 <Button size="sm" disabled={!choice || !reason.trim()} onClick={() => {
                   if (!choice) return;
-                  if (!onChoose(actionForComparison({ ...result, choice, reason: reason.trim(), dataVersion }))) {
+                  if (!onChoose(actionForComparison({ ...result, choice, reason: reason.trim(), dataVersion, impact: analysis.impact }))) {
                     setError('这条试算已失效，或同一字段已选择口径，请返回审阅重新确认。');
                   }
                 }}>采用此口径</Button>

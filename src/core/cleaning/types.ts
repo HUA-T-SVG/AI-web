@@ -41,6 +41,7 @@ export interface CleaningComparison {
 }
 
 export interface CleaningComparisonDecision extends CleaningComparison {
+  impact?: import('../researchImpact').ResearchImpact;
   dataVersion: number;
   choice: 'as-missing' | 'keep';
   reason: string;

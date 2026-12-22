@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { Dataset, Severity } from '@/core';
-import { actionDisplayName, previewCleaningImpact } from '@/core';
+import { actionDisplayName, previewCleaningResult } from '@/core';
+import { ResearchImpactPanel, useImpactAnalysis } from './ResearchImpactPanel';
 import { CleaningComparisonPanel } from './CleaningComparisonPanel';
 import { ConclusionEvidencePanel } from './ConclusionEvidencePanel';
 import {
@@ -564,10 +565,11 @@ export function IssueReview({
   const preview = useMemo(
     () =>
       canPreview && !conflict && !invalidAction && cleaningBase !== null && confirmed.length > 0
-        ? previewCleaningImpact(cleaningBase, confirmed)
+        ? previewCleaningResult(cleaningBase, confirmed, true)
         : null,
     [canPreview, cleaningBase, confirmed, conflict, invalidAction],
   );
+  const batchImpact = useImpactAnalysis(cleaningBase, preview?.dataset ?? null);
   const [lastAttempt, setLastAttempt] = useState<{
     items: ReviewItem[];
     result: ReturnType<ReturnType<typeof useProvenanceStore.getState>['apply']>;
@@ -820,6 +822,9 @@ export function IssueReview({
                 : `这批建议属于旧版本 v${runVersion}，当前数据是 v${dataVersion}，已失效。请重新分析后再执行。`}
             </Notice>
           ) : null}
+
+          {preview && (preview.changedCells > 0 || preview.deletedRows > 0) &&
+            <ResearchImpactPanel scope="batch" analysis={batchImpact} />}
 
           {/* 手机上操作区固定到底部：审阅列表一长，执行入口就滚出屏幕，
               而「确认」这件事不该藏在滚动里。md 起回到文档流，桌面版式不变 */}

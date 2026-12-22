@@ -43,6 +43,11 @@ export function containsComparisonCode(dataset: Dataset, column: string, code: s
 }
 
 export function compareMissingCode(dataset: Dataset, column: string, code: string): CleaningComparison | null {
+  return trialMissingCode(dataset, column, code)?.comparison ?? null;
+}
+
+/** 试算快照只供本地统计复用，不能随决定序列化到报告或动作中。 */
+export function trialMissingCode(dataset: Dataset, column: string, code: string) {
   const index = dataset.columns.findIndex((entry) => entry.name === column);
   if (index < 0 || !code.trim() || code.length > 80) return null;
   const preview = previewCleaningResult(dataset, [actionFor(column, code, 'as-missing', '清洗口径试算')]);
@@ -51,11 +56,12 @@ export function compareMissingCode(dataset: Dataset, column: string, code: strin
   const matchingRowIndices = dataset.columns[index]!.values.flatMap((value, row) =>
     (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) &&
       String(value) === code ? [row] : []);
-  return {
+  const comparison: CleaningComparison = {
     column, code, matchingRows: preview.changedCells, matchingRowIndices,
     asMissing: metricsOf(preview.dataset.columns[index]!.values),
     keep: metricsOf(dataset.columns[index]!.values),
   };
+  return { comparison, dataset: preview.dataset };
 }
 
 export function actionForComparison(decision: CleaningComparisonDecision): CleaningAction {

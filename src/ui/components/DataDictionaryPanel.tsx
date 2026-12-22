@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import type { CleaningComparison, Dataset, RangeRule } from '@/core';
+import type { Dataset, RangeRule } from '@/core';
 import {
   DICTIONARY_MAX_COLUMNS,
   DICTIONARY_MAX_TEXT_LENGTH,
@@ -10,7 +10,8 @@ import {
   dictionaryResponseSchema,
   type DictionaryCandidate,
 } from '@/agent/shared/dataDictionary';
-import { compareMissingCode, formatComparisonMean, formatComparisonRate } from '@/ui/lib/cleaningComparison';
+import { trialMissingCode, formatComparisonMean, formatComparisonRate } from '@/ui/lib/cleaningComparison';
+import { ResearchImpactPanel, useImpactAnalysis } from './ResearchImpactPanel';
 import { dictionaryCodePolicyConflictsWithRule, prepareDictionaryCandidates, resolveDictionarySelection } from '@/ui/lib/dataDictionary';
 import { useDatasetStore } from '@/ui/stores/datasetStore';
 import { useRangeRuleStore, type ConfirmedDictionaryCode } from '@/ui/stores/rangeRuleStore';
@@ -51,7 +52,9 @@ function describeSavedRule(rule: RangeRule) {
 function DictionaryCodePreview({ dataset, entry }: { dataset: Dataset; entry: ConfirmedDictionaryCode }) {
   const { column, code, quote, kind } = entry;
   const valid = kind === 'valid';
-  const [preview, setPreview] = useState<CleaningComparison | null>(null);
+  const [trial, setPreview] = useState<ReturnType<typeof trialMissingCode>>(null);
+  const preview = trial?.comparison;
+  const analysis = useImpactAnalysis(dataset, trial?.comparison.matchingRows ? trial.dataset : null, column);
   const [failed, setFailed] = useState(false);
   const remove = () => useRangeRuleStore.getState().removeDictionaryCode(column, code);
 
@@ -64,7 +67,7 @@ function DictionaryCodePreview({ dataset, entry }: { dataset: Dataset; entry: Co
         <div className="flex flex-wrap gap-1">
           {!valid ? <Button size="sm" variant="secondary" onClick={() => {
             if (preview) { setPreview(null); return; }
-            const comparison = compareMissingCode(dataset, column, code);
+            const comparison = trialMissingCode(dataset, column, code);
             setPreview(comparison);
             setFailed(comparison === null);
           }}>{preview ? '收起试算' : '试算缺失口径'}</Button> : null}
@@ -95,6 +98,7 @@ function DictionaryCodePreview({ dataset, entry }: { dataset: Dataset; entry: Co
               ))}
             </tbody>
           </table>
+          {preview.matchingRows > 0 && <ResearchImpactPanel scope="trial" analysis={analysis} />}
         </div>
       ) : null}
     </li>
