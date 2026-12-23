@@ -82,7 +82,8 @@ test('检查页与规则库的筛选控件在窄屏下也不小于 44px', async 
     await expectMinTouchHeight(tabs.nth(index), `检查页第 ${index + 1} 个任务切换 tab`);
   }
 
-  await expectMinTouchHeight(page.locator('select').first(), '检查页字段筛选下拉');
+  // 「科研结论影响分析」折叠区里也有 select；这里要量的是当前可见的筛选下拉。
+  await expectMinTouchHeight(page.locator('select:visible').first(), '检查页字段筛选下拉');
 
   // 展开问题卡片后，涉及行号变成可点的跳转按钮
   await page.getByTestId('issue-card').first().click();

@@ -51,6 +51,20 @@ describe('科研结论影响分析', () => {
       expect(analyzeImpact(a, b, '成绩', '组').impact?.reversals).toEqual([]);
       expect(analyzeImpact(b, a, '成绩', '组').impact?.reversals).toEqual([]);
     }
+    const tied = analyzeImpact(dataset([999, 10, 10, 10, 10], ['A', 'A', 'A', 'B', 'B']),
+      dataset([null, 10, 10, 10, 10], ['A', 'A', 'A', 'B', 'B']), '成绩', '组').impact!;
+    expect(tied.reversals).toEqual([]);
+    expect(tied.ties).toBe(1);
+  });
+
+  it('多组反转按均值差变化幅度排序，最大反转排在首位', () => {
+    const before = dataset([10, 11, 1, 100], ['A', 'B', 'C', 'D']);
+    const after = dataset([11, 10, 100, 1], ['A', 'B', 'C', 'D']);
+    const impact = analyzeImpact(before, after, '成绩', '组').impact!;
+    expect(impact.reversals).toHaveLength(6);
+    expect(impact.reversals[0]).toMatchObject({ first: 'C', second: 'D', beforeGap: -99, afterGap: 99 });
+    expect(impact.reversals.at(-1)).toMatchObject({ first: 'A', second: 'B', beforeGap: -1, afterGap: 1 });
+    expect(impact.ties).toBe(0);
   });
 
   it('拒绝缺列、重名、长度错误、同一列和高基数分组', () => {

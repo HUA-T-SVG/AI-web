@@ -24,6 +24,7 @@ import { canReviewCleaning, canReviewComparison, reviewHeldByClarification, useR
 import { buildCoverageMap } from '@/ui/lib/coverageMap';
 import { buildReadableReport } from '@/ui/lib/report';
 import { ResearchImpactPanel, useImpactAnalysis } from './ResearchImpactPanel';
+import { collectImpactShareWarnings } from '@/ui/lib/researchImpact';
 import { formatMethodDraftMarkdown, type MethodDraftKnowledgeBase } from '@/ui/lib/methodDraft';
 import { actionDisplayName, type Dataset } from '@/core';
 import { APP_VERSION, buildProvenanceDetails, buildProvenanceScript, datasetFingerprint, toCsv } from '@/scriptgen';
@@ -80,6 +81,10 @@ export function ExportPanel() {
   const dataChanged = current !== null && original !== null && current !== original;
   const analysis = useImpactAnalysis(original, dataChanged ? current : null);
   const researchImpact = analysis.impact;
+  const impactWarnings = useMemo(() => {
+    const impacts = [researchImpact, ...steps.map((step) => step.action.comparison?.impact)];
+    return collectImpactShareWarnings(impacts);
+  }, [researchImpact, steps]);
   const skipped = useProvenanceStore((state) => state.skipped);
   const sessionStartedAt = useProvenanceStore((state) => state.sessionStartedAt);
   const undo = useProvenanceStore((state) => state.undo);
@@ -610,7 +615,12 @@ export function ExportPanel() {
                 onClick={() =>
                   download(
                     `处理留痕-${stamp()}.json`,
-                    `${JSON.stringify({ ...provenance, researchImpact, generatedScript: generateScript() }, null, 2)}\n`,
+                    `${JSON.stringify({
+                      ...provenance,
+                      researchImpact,
+                      ...(impactWarnings.length > 0 ? { researchImpactWarnings: impactWarnings } : {}),
+                      generatedScript: generateScript(),
+                    }, null, 2)}\n`,
                     'application/json',
                   )
                 }

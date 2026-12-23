@@ -40,7 +40,8 @@ export interface SummaryColumn {
 const PERSONAL_NAME_HINTS = [
   '姓名', '名字', '联系人', '被试', '受访者', '患者', '家长', '考生',
   '身份证', '证件号', '护照', '学号', '工号', '手机', '电话', '联系方式',
-  '邮箱', '住址', '地址', '微信', '账号', '卡号',
+  '邮箱', '住址', '地址', '微信', '账号', '卡号', '受试者', '准考证', '考号',
+  '出生', '生日', '钉钉', '户籍', '医保', '社保', '银行卡', 'QQ',
 ];
 
 /** 归一化后的整列名匹配：这类词单独出现就是标识，出现在复合词里未必（如「课程编号」）。 */
@@ -50,9 +51,17 @@ const PERSONAL_NAME_EXACT = new Set(['id', '编号', '序号']);
 const PERSONAL_NAME_EN_EXACT = new Set([
   'name', 'fullname', 'realname', 'username', 'studentname', 'studentid',
   'userid', 'participantid', 'respondentid', 'phone', 'mobile', 'email',
-  'address', 'contact', 'idcard',
+  'address', 'contact', 'idcard', 'openid', 'wechat', 'wechatid', 'unionid',
+  'qqid', 'patientid', 'employeeid', 'subjectid', 'accountid', 'birthdate',
+  'birthday', 'dateofbirth', 'dob',
 ]);
 const PERSONAL_NAME_EN_SUFFIX = ['name', 'phone', 'mobile', 'email', 'address', 'idcard'];
+/** 语义角色 + 标识后缀（student_no、patient_id 等）。 */
+const PERSONAL_NAME_ROLE_ID = /(student|teacher|employee|staff|patient|subject|user|member|customer|participant|respondent)[\s_-]*(id|no|number|name|phone|mobile|email|account)/i;
+/** 独立英文标识词，避免把 valid / grid 这类普通单词误判。 */
+const PERSONAL_NAME_EN_TOKEN = /(^|[\s_\-()（）])(id|name|phone|mobile|email|address|contact|account|openid|wechat|qq|birth|birthday|dob|patient|employee|staff)(?=$|[\s_\-()（）])/i;
+/** 中文“人 + 编号/账号”的复合列名，如“学生编号”“受试者账号”。 */
+const PERSONAL_NAME_CN_ROLE_ID = /(学生|教师|员工|职工|患者|被试|受试者|考生|用户|会员|客户|人员|家属|联系人).*(编号|号码|证件|账号|id)/i;
 
 /**
  * 这一列看起来是不是个人标识。
@@ -63,9 +72,12 @@ const PERSONAL_NAME_EN_SUFFIX = ['name', 'phone', 'mobile', 'email', 'address', 
  */
 export function isPersonalIdentifierColumn(name: string): boolean {
   const trimmed = name.trim();
-  const compact = trimmed.toLowerCase().replace(/[\s_\-()（）]/g, '');
+  const lower = trimmed.toLowerCase();
+  const compact = lower.replace(/[\s_\-()（）]/g, '');
   if (PERSONAL_NAME_EXACT.has(compact) || PERSONAL_NAME_EN_EXACT.has(compact)) return true;
-  if (PERSONAL_NAME_HINTS.some((hint) => trimmed.includes(hint))) return true;
+  if (PERSONAL_NAME_HINTS.some((hint) => lower.includes(hint.toLowerCase()))) return true;
+  if (PERSONAL_NAME_CN_ROLE_ID.test(trimmed) || PERSONAL_NAME_ROLE_ID.test(trimmed) ||
+    PERSONAL_NAME_EN_TOKEN.test(trimmed)) return true;
   return PERSONAL_NAME_EN_SUFFIX.some(
     (suffix) => compact.length > suffix.length && compact.endsWith(suffix),
   );

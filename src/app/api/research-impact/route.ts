@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   try {
     const answer = await generateText({
       model: getChatModel(),
-      system: '为科研人员解读清洗前后的统计变化。根据给定变化信号挑一个最值得说明的事实 focus，再选一个最有用的复核步骤 review。优先解读 reversal 组间均值反转，其次是 groups 组规模变化或稀疏、sample 样本量改变、center 均值或中位数改变、spread 标准差改变、excluded 排除非数值。无对应信号用 baseline。strata 仅限存在组别信号。只调用 interpret 一次。',
+      system: '为科研人员解读清洗前后的统计变化。根据给定变化信号挑一个最值得说明的事实 focus，再选一个最有用的复核步骤 review。优先解读 reversal 组间均值反转，其次是 groups 组规模变化、稀疏或均值并列、sample 样本量改变、center 均值或中位数改变、spread 标准差改变、excluded 排除非数值。无对应信号用 baseline。strata 仅限存在组别信号。只调用 interpret 一次。',
       prompt: JSON.stringify(input.data),
       tools: { interpret: tool({ description: '选择有证据支持的解读和复核步骤', inputSchema: interpretation }) },
       toolChoice: { type: 'tool', toolName: 'interpret' },

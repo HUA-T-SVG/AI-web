@@ -256,6 +256,8 @@ it('Word 保存原始与当前的比较及组间反转，未选择分析时不�
   expect(xml).toContain('科研结论影响分析（原始数据 → 当前数据）');
   expect(xml).toContain('组间均值高低发生反转');
   expect(xml).toContain('「A」有效样本 2 → 1');
+  expect(xml).toContain('本分析包含分组名称与各组样本量');
+  expect(xml).toContain('部分组样本量少于 5');
   expect(sampleReport().researchImpact).toBeUndefined();
 });
 

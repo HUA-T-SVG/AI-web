@@ -18,7 +18,7 @@ export function ImpactTrial({ dataset, rules, codes }: BatchPolicy & { dataset: 
 
   return (
     <details className="min-w-0 rounded-xl border border-line bg-surface px-4 py-3" data-testid="impact-trial">
-      <summary className="cursor-pointer text-sm font-semibold text-ink">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-ink">
         科研结论影响分析
         <span className="ml-2 inline-block text-xs font-normal text-ink-muted">试算缺失码会不会改变组间排序</span>
       </summary>

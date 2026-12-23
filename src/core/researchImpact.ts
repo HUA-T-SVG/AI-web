@@ -26,6 +26,8 @@ export interface ResearchImpact {
   groups: ImpactGroup[];
   ungrouped: [number, number];
   reversals: { first: string; second: string; beforeGap: number; afterGap: number }[];
+  /** 清洗前或后出现均值并列的组对数；并列不等于「排序稳定」。 */
+  ties: number;
 }
 
 type Bucket = { rows: number; missing: number; values: number[] };
@@ -99,16 +101,22 @@ export function analyzeImpact(before: Dataset, after: Dataset, field: string, gr
     label, before: summarize(pair[0]), after: summarize(pair[1]),
   }));
   const reversals: ResearchImpact['reversals'] = [];
+  let ties = 0;
   for (const [i, left] of rows.entries()) {
     for (const right of rows.slice(i + 1)) {
       const beforeGap = gap(left.before.mean, right.before.mean);
       const afterGap = gap(left.after.mean, right.after.mean);
+      if (beforeGap === 0 || afterGap === 0) ties++;
       if (beforeGap !== null && afterGap !== null &&
         ((beforeGap > 0 && afterGap < 0) || (beforeGap < 0 && afterGap > 0))) {
         reversals.push({ first: left.label, second: right.label, beforeGap, afterGap });
       }
     }
   }
+  // 图表和提示优先展示均值差变化最大的反转；并列顺序只作权重相同的稳定兜底。
+  reversals.sort((a, b) =>
+    Math.max(Math.abs(b.beforeGap), Math.abs(b.afterGap)) -
+    Math.max(Math.abs(a.beforeGap), Math.abs(a.afterGap)));
   return { impact: { field, groupBy, before: summarize(totals[0]), after: summarize(totals[1]),
-    groups: rows, reversals, ungrouped } };
+    groups: rows, reversals, ties, ungrouped } };
 }
