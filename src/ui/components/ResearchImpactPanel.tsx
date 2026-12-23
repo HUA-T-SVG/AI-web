@@ -7,7 +7,7 @@ import { analyzeImpact, type ResearchImpact } from '@/core/researchImpact';
 import { describeSignals, explainSignals, interpretation, supportsInterpretation } from '@/agent/shared/impact';
 import { isPersonalIdentifierColumn } from '@/agent/shared/summary';
 import {
-  groupRows, impactLabels, impactMethod, impactNotes, impactRows, type ImpactScope,
+  groupRows, impactLabels, impactMethod, impactNotes, impactRows, impactShareWarnings, type ImpactScope,
 } from '@/ui/lib/researchImpact';
 import { Button } from './base/Button';
 
@@ -112,7 +112,7 @@ function RankChange({ impact, scope }: { impact: ResearchImpact; scope: ImpactSc
   const [left, right] = impactLabels[scope];
   return (
     <figure className="rounded-lg border border-line p-3">
-      <figcaption className="mb-2 font-medium text-ink">均值排序 · 从高到低{impact.reversals.length > 1 && '（首对反转）'}</figcaption>
+      <figcaption className="mb-2 font-medium text-ink">均值排序 · 从高到低{impact.reversals.length > 1 && '（影响最大的一对）'}</figcaption>
       <div className="grid grid-cols-[1fr_24%_1fr] items-center gap-x-2 gap-y-1 text-center">
         <span>{left}</span><span aria-hidden="true">→</span><span>{right}</span>
         <span className="rounded bg-brand-50 p-1 font-medium text-brand-800">{higher}</span>
@@ -162,7 +162,9 @@ export function ResearchImpactPanel({ analysis, scope, standalone = false }: {
       </div>
       {error && <p role="alert" className="text-warning-700">{error}</p>}
       {impact && <>
-        {group && !standalone && scope !== 'batch' && <p>报告若保存此分析，会包含组名。请避免使用个人标识分组。</p>}
+        {impactShareWarnings(impact).map((warning, index) => (
+          <p key={index} className="rounded-lg bg-warning-50 p-3 text-warning-700">{warning}</p>
+        ))}
         <div aria-live="polite" className={'space-y-1 rounded-lg p-3 ' +
           (impact.reversals.length || impact.before.mean === null || impact.after.mean === null
             ? 'bg-warning-50 text-warning-700' : 'bg-brand-50 text-brand-800')}>

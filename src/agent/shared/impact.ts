@@ -9,6 +9,7 @@ export const impactSignals = z.strictObject({
   sample: z.enum(['up', 'down', 'stable', 'unknown']),
   spread: z.enum(['up', 'down', 'stable', 'unknown']),
   reversal: z.boolean(),
+  ties: z.boolean(),
   groupSizesChanged: z.boolean(),
   sparseGroups: z.boolean(),
   excluded: z.boolean(),
@@ -29,7 +30,7 @@ export function describeSignals(i: ResearchImpact, scope: Signals['scope']): Sig
   return {
     scope, mean: direction(a.mean, b.mean), median: direction(a.median, b.median),
     sample: direction(a.numeric, b.numeric), spread: direction(a.stdDev, b.stdDev),
-    reversal: i.reversals.length > 0,
+    reversal: i.reversals.length > 0, ties: i.ties > 0,
     groupSizesChanged: i.groups.some(g => g.before.rows !== g.after.rows),
     sparseGroups: i.groups.some(g => g.before.numeric < 2 || g.after.numeric < 2),
     excluded: a.excluded + b.excluded > 0,
@@ -40,7 +41,8 @@ export function supportsInterpretation(s: Signals, result: Interpretation) {
   const changed = (d: Signals['mean']) => d === 'up' || d === 'down';
   const allowed = {
     reversal: s.reversal, sample: changed(s.sample), center: changed(s.mean) || changed(s.median),
-    spread: changed(s.spread), excluded: s.excluded, groups: s.groupSizesChanged || s.sparseGroups,
+    spread: changed(s.spread), excluded: s.excluded,
+    groups: s.groupSizesChanged || s.sparseGroups || s.ties,
     baseline: true,
   };
   return allowed[result.focus] && (result.review !== 'strata' || s.reversal || allowed.groups);
@@ -54,7 +56,7 @@ export function explainSignals(s: Signals, result: Interpretation) {
     center: '均值' + trend[s.mean] + '，中位数' + trend[s.median] + '。两者对极端观测的敏感程度不同。',
     spread: '总体标准差' + trend[s.spread] + '，应结合样本构成判断离散程度的变化。',
     excluded: '部分非空记录未进入数值统计，单看缺失率容易高估可用样本量。',
-    groups: '组内有效样本过少或组的规模发生变化，单看总体均值可能掩盖组间差异。',
+    groups: '组内有效样本过少、组的规模发生变化或均值并列，单看总体均值可能掩盖组间差异。',
     baseline: '均值' + trend[s.mean] + '，中位数' + trend[s.median] + '。这些描述统计不足以判断干预是否有效。',
   };
   const review = {

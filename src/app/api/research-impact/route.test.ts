@@ -7,7 +7,7 @@ vi.mock('ai', () => ({ generateText: vi.fn(), tool: (t: unknown) => t }));
 vi.mock('@/agent/server/provider', () => ({ isLlmConfigured: vi.fn(), getChatModel: () => 'test-model' }));
 
 const signals = { scope: 'trial', mean: 'down', median: 'down', sample: 'down', spread: 'down',
-  reversal: true, groupSizesChanged: false, sparseGroups: false, excluded: false };
+  reversal: true, ties: false, groupSizesChanged: false, sparseGroups: false, excluded: false };
 const post = (body: unknown) => POST(new Request('http://localhost/api/research-impact', {
   method: 'POST', body: JSON.stringify(body),
 }));

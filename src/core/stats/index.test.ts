@@ -51,6 +51,17 @@ describe('meanOf / medianOf / stdDevOf', () => {
     expect(medianOf([3, 1, 2])).toBe(2);
   });
 
+  it('大样本快选与排序版中位数一致（含重复值、负数与极大数）', () => {
+    let seed = 20261223;
+    const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+    for (let n = 33; n <= 240; n += 7) {
+      const values = Array.from({ length: n }, (_, i) =>
+        i % 5 === 0 ? 0 : i % 7 === 0 ? -1e9 : Math.round((rand() - 0.5) * 1e8) / 10);
+      expect(medianOf(values)).toBe(quantile(values, 0.5));
+    }
+    expect(medianOf([5, 5, 5, 5, 5, 5, 5])).toBe(5);
+  });
+
   it('单元素标准差为 0，不是 NaN', () => {
     expect(stdDevOf([5])).toBe(0);
   });

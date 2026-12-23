@@ -40,8 +40,45 @@ export function meanOf(values: readonly number[]): number {
   return sum / values.length;
 }
 
+/** 三路快选：返回无序数组按升序排列后下标 k 的值，原地修改副本。 */
+function quickselect(values: number[], k: number): number {
+  let left = 0;
+  let right = values.length - 1;
+  while (left < right) {
+    const mid = (left + right) >> 1;
+    const pivot = [values[left]!, values[mid]!, values[right]!].sort((a, b) => a - b)[1]!;
+    let lt = left;
+    let i = left;
+    let gt = right;
+    while (i <= gt) {
+      if (values[i]! < pivot) {
+        [values[lt], values[i]] = [values[i]!, values[lt]!];
+        lt += 1;
+        i += 1;
+      } else if (values[i]! > pivot) {
+        [values[i], values[gt]] = [values[gt]!, values[i]!];
+        gt -= 1;
+      } else {
+        i += 1;
+      }
+    }
+    if (k < lt) right = lt - 1;
+    else if (k > gt) left = gt + 1;
+    else return pivot;
+  }
+  return values[left]!;
+}
+
 export function medianOf(values: readonly number[]): number {
-  return quantile(values, 0.5);
+  if (values.length === 0) return 0;
+  // 小样本与含非有限值的异常输入保留排序路径；正常大表用 O(n) 平均快选，
+  // 避免 5 万行以上时每个分组都做一次完整 O(n log n) 排序。
+  if (values.length <= 32 || values.some((value) => !Number.isFinite(value))) return quantile(values, 0.5);
+  const copy = [...values];
+  const lowerIndex = Math.floor((copy.length - 1) / 2);
+  const lower = quickselect(copy, lowerIndex);
+  if (copy.length % 2 === 1) return lower;
+  return lower + (quickselect(copy, lowerIndex + 1) - lower) * 0.5;
 }
 
 export function stdDevOf(values: readonly number[]): number {

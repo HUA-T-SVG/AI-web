@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { profileDataset, type Dataset } from '@/core';
-import { buildDataSummary, maskSample } from './summary';
+import { buildDataSummary, isPersonalIdentifierColumn, maskSample } from './summary';
 
 function makeDataset(): Dataset {
   return {
@@ -187,5 +187,20 @@ describe('样例脱敏', () => {
 
   it('两端空白先进去，别让一个空格改变判定', () => {
     expect(maskSample('  本科  ')).toBe('2 个中文字符');
+  });
+});
+
+describe('个人标识列名过滤', () => {
+  it('覆盖常见中文、英文及“角色+编号”列名，同时不误伤普通编号列', () => {
+    for (const name of [
+      '姓名', '学号', '手机号', '身份证号', '联系方式', '邮箱', '家庭住址',
+      '学生编号', '准考证号', 'QQ号', '微信号', 'wechat', 'openid', '出生日期',
+      '患者ID', 'patient_id', 'employee_id', 'subject_id', 'student_no', 'phone_number',
+    ]) {
+      expect(isPersonalIdentifierColumn(name), name).toBe(true);
+    }
+    for (const name of ['课程编号', '学历', '分组', '成绩', 'valid', 'grid']) {
+      expect(isPersonalIdentifierColumn(name), name).toBe(false);
+    }
   });
 });
